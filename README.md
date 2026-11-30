@@ -12,6 +12,16 @@ Justin's personal training ground for becoming a better conversationalist: small
 
 This vision is still growing. See [`ideas.md`](ideas.md).
 
+## The app
+
+**Live page:** https://claude.ai/artifact/MRdM65XaMdgJsVa4bUR7ee (source: [`app/advanced-speaker.html`](app/advanced-speaker.html))
+
+- **Practice:** pick a place and a level, then talk (type or use the mic). Hit **Marcus?** when stuck, and **Pause & get feedback** when done. Save it to the journal.
+- **Playbook:** every best practice. Earned ones light up green and link to the session where you earned them. Add your own anytime.
+- **Journal:** every saved session with the full conversation, wins, and things to try.
+
+**How the page and these files stay in sync:** the page saves sessions and practices to its own database. When Justin asks Claude to sync, Claude reads that database and updates `sessions/` and `best-practices.md` here, so these MD files remain the long-term memory to build on.
+
 ## What's in here
 
 | File | What it is |

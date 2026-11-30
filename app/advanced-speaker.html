@@ -1,0 +1,398 @@
+<title>Advanced Speaker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a personal training ground, warm and direct
+   IDEA a coach's playbook: practice on the field, plays light up as you earn them
+   PICTURE the playbook board in the header (every practice a tile, earned ones lit) and the live conversation itself
+   COLOUR white ground, tomato band, near-black ink, navy for them, green for Marcus
+   TYPE Familjen Grotesk 700 + Inter
+   LAYOUT laptop: band with title+stats left, playbook board right; tabs; chat full width. phone: title, board, tabs, chat */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#17130f,#f2efe9);--mute:light-dark(#5e5850,#a8a29a);--band:light-dark(#ff5b2e,#c9441d);--bandink:#fff;--line:light-dark(#e6e1da,#2c2a28);--panel:light-dark(#f6f3ef,#1c1b1d);--them:light-dark(#1b2340,#2a3358);--you:light-dark(#ff5b2e,#d24d24);--marcus:light-dark(#0b8a5f,#33c48e);--marcusbg:light-dark(#e6f5ee,#14291f);--tile:rgba(255,255,255,.28);--tileon:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Familjen Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header.band{background:var(--band);color:var(--bandink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(24px,4vw,48px))}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,56px);align-items:end}
+h1{font-size:clamp(36px,5vw,52px)}
+.sub{font-size:17px;margin:10px 0 22px;max-width:34ch;opacity:.95}
+.stats{display:flex;flex-wrap:wrap;gap:10px 28px}
+.stat b{display:block;font:700 34px/1 "Familjen Grotesk",sans-serif;white-space:nowrap}
+.stat span{font-size:13px;opacity:.9}
+.board{display:grid;gap:10px}
+.brow{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:10px;align-items:center}
+.brow>span{font-size:13px;font-weight:600;opacity:.95}
+.tiles{display:flex;flex-wrap:wrap;gap:6px}
+.tile{width:26px;height:26px;border-radius:6px;background:var(--tile);border:0;padding:0;cursor:pointer}
+.tile.on{background:var(--tileon);box-shadow:inset 0 -3px 0 rgba(0,0,0,.12)}
+.tile:focus-visible{outline:2px solid #fff;outline-offset:2px}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+nav .wrap{display:flex;gap:4px;padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+nav a{padding:14px 14px 12px;color:var(--mute);text-decoration:none;font-weight:600;border-bottom:3px solid transparent}
+nav a.on{color:var(--ink);border-color:var(--band)}
+.note{font-size:14px;color:var(--mute)}
+.setup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 32px;margin-bottom:20px}
+.label{font-size:13px;font-weight:600;color:var(--mute);margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:inherit;font-size:14px;padding:8px 14px;min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip small{opacity:.7;margin-left:4px}
+.btn{font:600 15px Inter,sans-serif;padding:11px 18px;min-height:44px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;white-space:nowrap}
+.btn.alt{background:var(--bg);color:var(--ink)}
+.btn.green{background:var(--marcus);border-color:var(--marcus);color:#fff}
+.btn.hot{background:var(--band);border-color:var(--band);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:hover:not(:disabled){filter:brightness(1.08)}
+input[type=text],textarea,select{font:16px Inter,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.stage{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.scene{background:var(--panel);padding:16px 20px;display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.scene p{margin:0;max-width:70ch}
+.chat{padding:20px;display:flex;flex-direction:column;gap:12px;min-height:320px;max-height:62vh;overflow-y:auto}
+.msg{max-width:min(78%,620px);padding:10px 14px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg .who{display:block;font-size:12px;font-weight:600;opacity:.8;margin-bottom:2px}
+.msg.them{background:var(--them);color:#fff;align-self:flex-start;border-bottom-left-radius:4px}
+.msg.you{background:var(--you);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.msg.marcus{background:var(--marcusbg);color:var(--ink);border:1px solid var(--marcus);align-self:center;max-width:min(92%,680px)}
+.msg.marcus .who{color:var(--marcus);opacity:1}
+.msg em{opacity:.8}
+.empty{margin:auto;text-align:center;max-width:44ch;color:var(--mute)}
+.empty h3{color:var(--ink);font-size:24px;margin-bottom:8px}
+.composer{border-top:1px solid var(--line);padding:14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:end}
+.composer textarea{resize:none;min-height:46px;max-height:160px}
+.mic{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+.mic.live{background:var(--band);border-color:var(--band);color:#fff}
+.tools{display:flex;flex-wrap:wrap;gap:10px;padding:0 14px 14px}
+.partial{font-size:14px;color:var(--mute);padding:0 14px 6px;min-height:0}
+.fb{margin-top:24px;border-radius:16px;border:2px solid var(--ink);padding:clamp(18px,3vw,28px)}
+.fb h2{font-size:clamp(26px,3.4vw,34px);margin-bottom:6px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:20px}
+.cols h3{font-size:19px;margin-bottom:8px}
+ul.clean{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+ul.clean li{padding-left:28px;position:relative}
+ul.clean li::before{position:absolute;left:0;top:0;font-weight:700}
+.wins li::before{content:"✓";color:var(--marcus)}
+.tries li::before{content:"→";color:var(--band)}
+.better{display:block;font-size:15px;color:var(--mute);margin-top:2px}
+.lesson{margin-top:18px;padding:12px 16px;background:var(--panel);border-radius:10px}
+.sugg{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.cat{margin-bottom:28px}
+.cat h2{font-size:24px;margin-bottom:10px;display:flex;gap:10px;align-items:baseline}
+.cat h2 small{font:500 14px Inter,sans-serif;color:var(--mute)}
+.pr{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;padding:12px 0;border-top:1px solid var(--line);align-items:start}
+.check{width:30px;height:30px;border-radius:8px;border:2px solid var(--line);background:var(--bg);cursor:pointer;color:#fff;font-weight:700}
+.check.on{background:var(--marcus);border-color:var(--marcus)}
+.pr .ex{display:block;font-size:14px;color:var(--mute);margin-top:2px}
+.pr .from{font-size:13px;color:var(--marcus);font-weight:600}
+.link{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
+.x{background:none;border:0;color:var(--mute);cursor:pointer;font-size:14px;padding:6px}
+.addform{display:grid;grid-template-columns:12em minmax(0,1fr) minmax(0,1fr) auto;gap:10px;padding:16px;background:var(--panel);border-radius:12px;margin-bottom:28px}
+.sess{border-top:1px solid var(--line);padding:18px 0}
+.sess summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+.sess summary::-webkit-details-marker{display:none}
+.sess h3{font-size:22px}
+.meta{font-size:14px;color:var(--mute)}
+.lvl{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--panel);margin-right:6px}
+.trans{margin-top:14px;display:flex;flex-direction:column;gap:8px;padding:14px;background:var(--panel);border-radius:12px}
+.trans .msg{max-width:88%}
+.banner{padding:10px 14px;border-radius:10px;background:var(--panel);margin-bottom:16px;font-size:14px}
+@media(max-width:760px){.hgrid,.setup,.cols{grid-template-columns:minmax(0,1fr)}.addform{grid-template-columns:minmax(0,1fr)}.msg{max-width:88%}.brow{grid-template-columns:minmax(0,1fr)}.brow>span{margin-bottom:-4px}}
+@media(prefers-reduced-motion:no-preference){.msg{animation:pop .18s ease-out}@keyframes pop{from{transform:translateY(6px);opacity:0}}}
+</style>
+
+<header class="band"><div class="wrap hgrid">
+  <div>
+    <h1>Advanced Speaker</h1>
+    <p class="sub">Practise with real-feeling people. Become Marcus, then go past him.</p>
+    <div class="stats">
+      <div class="stat"><b id="stSess">0</b><span>practice sessions</span></div>
+      <div class="stat"><b id="stEarn">0/0</b><span>practices earned</span></div>
+      <div class="stat"><b id="stLast">None yet</b><span>last session</span></div>
+    </div>
+  </div>
+  <div><div class="board" id="board" aria-label="Playbook progress"></div></div>
+</div></header>
+
+<nav><div class="wrap">
+  <a href="#practice" data-tab="practice">Practice</a>
+  <a href="#playbook" data-tab="playbook">Playbook</a>
+  <a href="#journal" data-tab="journal">Journal</a>
+</div></nav>
+
+<main class="band"><div class="wrap">
+  <div id="banner" class="banner" hidden></div>
+
+  <section id="v-practice">
+    <div class="setup" id="setup">
+      <div><div class="label">Where are you?</div><div class="chips" id="settings"></div>
+        <input type="text" id="custom" placeholder="Or type your own, like: meeting my girlfriend's parents" style="margin-top:10px"></div>
+      <div><div class="label">Who are you talking to?</div><div class="chips" id="levels"></div>
+        <p class="note" id="lvlNote" style="margin:10px 0 0"></p></div>
+    </div>
+    <div class="stage">
+      <div class="scene" id="sceneBar" hidden><p id="sceneText"></p><button class="btn alt" id="newBtn">New conversation</button></div>
+      <div class="chat" id="chat" aria-live="polite"></div>
+      <div class="partial" id="partial"></div>
+      <form class="composer" id="composer">
+        <button type="button" class="mic" id="mic" title="Talk instead of typing" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <textarea id="box" rows="1" placeholder="Start a conversation first" disabled></textarea>
+        <button class="btn hot" id="send" disabled>Send</button>
+      </form>
+      <div class="tools">
+        <button class="btn green" id="marcusBtn" disabled>Marcus?</button>
+        <button class="btn alt" id="endBtn" disabled>Pause &amp; get feedback</button>
+        <label class="chip" style="display:inline-flex;align-items:center;gap:8px" id="ttsWrap" hidden><input type="checkbox" id="tts"> Hear them out loud</label>
+      </div>
+    </div>
+    <div id="fb"></div>
+  </section>
+
+  <section id="v-playbook" hidden>
+    <form class="addform" id="addForm">
+      <select id="addCat" aria-label="Category"></select>
+      <input type="text" id="addText" placeholder="New practice, like: remember one detail and bring it up later">
+      <input type="text" id="addEx" placeholder="Example (optional)">
+      <button class="btn">Add</button>
+    </form>
+    <div id="playbook"></div>
+  </section>
+
+  <section id="v-journal" hidden><div id="journal"></div></section>
+</div></main>
+
+<script>
+{
+const CATS=["Starting","Questions","Keeping it going","Connection","Answering","Presence","Polish"];
+const SETTINGS=["Surprise me","Cookout","Coffee line","First week at work","On a flight","Gym","Networking event","First date","Job interview","Party, know no one"];
+const LEVELS=[
+ {n:1,name:"Easy one",d:"Friendly and chatty like Marcus. Asks you questions and shares freely."},
+ {n:2,name:"Average person",d:"Polite, answers in a sentence or two, rarely asks anything back. Most of real life."},
+ {n:3,name:"Closed book",d:"One to five word answers. Warms up only if you dig with good follow-ups and share about yourself."},
+ {n:4,name:"Awkward moment",d:"Distracted, checks their phone, misreads you, lets silences sit. Recover it."}];
+const S={practices:[],sessions:[],db:null,sample:null,tts:null,dict:null,setting:"Surprise me",level:2,chat:null,busy:false,fb:null,ctl:null};
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const say=(e,text)=>{String(text).split(/\*([^*]+)\*/).forEach((p,i)=>{if(!p)return;e.append(i%2?el("em",null,p):document.createTextNode(p))})};
+const plain=t=>String(t).replace(/\*[^*]+\*/g,"").trim();
+const fmtDate=d=>{try{return new Date(d+"T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}catch(e){return d}};
+const banner=t=>{$("banner").textContent=t;$("banner").hidden=!t};
+
+/* ---------- header ---------- */
+function renderHeader(){
+  const P=S.practices,earned=P.filter(p=>p.earned).length;
+  $("stSess").textContent=S.sessions.length;
+  $("stEarn").textContent=earned+"/"+P.length;
+  $("stLast").textContent=S.sessions[0]?fmtDate(S.sessions[0].date):"None yet";
+  const b=$("board");b.textContent="";
+  CATS.forEach(c=>{const items=P.filter(p=>p.cat===c);if(!items.length)return;
+    const row=el("div","brow");row.append(el("span",null,c));const t=el("div","tiles");
+    items.forEach(p=>{const x=el("button","tile"+(p.earned?" on":""));x.title=(p.earned?"Earned: ":"To practise: ")+p.text;x.setAttribute("aria-label",x.title);x.onclick=()=>{location.hash="playbook";setTimeout(()=>document.getElementById("p-"+p.id)?.scrollIntoView({block:"center"}),50)};t.append(x)});
+    row.append(t);b.append(row)});
+}
+
+/* ---------- practice setup ---------- */
+function renderSetup(){
+  const s=$("settings");s.textContent="";
+  SETTINGS.forEach(x=>{const c=el("button","chip"+(S.setting===x&&!$("custom").value?" on":""),x);c.type="button";c.onclick=()=>{S.setting=x;$("custom").value="";renderSetup()};s.append(c)});
+  const l=$("levels");l.textContent="";
+  LEVELS.forEach(x=>{const c=el("button","chip"+(S.level===x.n?" on":""));c.type="button";c.append(x.name);c.append(el("small",null,"L"+x.n));c.onclick=()=>{S.level=x.n;renderSetup()};l.append(c)});
+  $("lvlNote").textContent=LEVELS[S.level-1].d;
+}
+$("custom").oninput=()=>renderSetup();
+
+/* ---------- chat ---------- */
+function bubble(t,parent){const m=el("div","msg "+t.who);m.append(el("span","who",t.who==="you"?"You":t.who==="marcus"?"Marcus would say":(S.chat?.name||t.name||"Them")));const body=el("span");say(body,t.text);m.append(body);if(t.why){m.append(el("span","better","Why: "+t.why))}(parent||$("chat")).append(m);return m}
+function renderChat(){
+  const c=$("chat");c.textContent="";const ch=S.chat;
+  $("sceneBar").hidden=!ch;$("setup").hidden=!!ch;
+  if(!ch){
+    const e=el("div","empty");e.append(el("h3",null,"Pick a place and a person"));
+    const last=S.sessions[0];
+    e.append(el("p",null,last&&last.tries?.length?"Focus from last time: "+last.tries[0].text:"Then start talking. Say what you'd really say."));
+    const go=el("button","btn hot","Start conversation");go.onclick=start;go.disabled=!S.sample;
+    e.append(go);if(!S.sample)e.append(el("p","note","Live practice needs this page opened in Claude."));
+    c.append(e);
+  }else{$("sceneText").textContent=ch.scene;ch.turns.forEach(t=>bubble(t))}
+  const on=!!ch&&!S.busy;
+  $("box").disabled=!on;$("send").disabled=!on;$("marcusBtn").disabled=!on;$("endBtn").disabled=!on||!ch.turns.some(t=>t.who==="you");
+  $("box").placeholder=ch?"Say something…":"Start a conversation first";
+  c.scrollTop=c.scrollHeight;
+  try{localStorage.setItem("as-chat",JSON.stringify(ch||null))}catch(e){}
+}
+function thinking(label){const m=el("div","msg "+(label==="marcus"?"marcus":"them"),"…");$("chat").append(m);$("chat").scrollTop=1e9;return m}
+function err(e){const c=e&&e.code;if(c==="not_granted"||c==="sampling_disabled")return"Claude isn't allowed on this page. Allow it from the page's Permissions menu.";if(c==="rate_limited")return"Too many requests right now. Wait a minute and try again.";if(c==="cancelled")return"";return"Something went wrong. Try again."}
+
+function personRules(ch){
+  return `You are role-playing a realistic person so Justin can practise everyday conversation. Stay fully in character as ${ch.name}. Never coach, never mention practice, never break character.
+Scene: ${ch.scene}
+Who you are (private, reveal naturally only if asked or if it fits): ${ch.who}
+Difficulty level ${ch.level} of 4: ${LEVELS[ch.level-1].d}
+How to play it: reply with only ${ch.name}'s next spoken line, 1 to 3 short sentences like real speech (casual, contractions, sometimes fragments). You may begin with a short action in *asterisks*. React like a real person: if Justin asks a specific follow-up, shares something about himself, matches your energy or notices something real, warm up a little. If he asks yes/no questions, give short answers. If he talks only about himself, lose interest. At levels 2 to 4 sometimes drop a small detail he could pick up on, without explaining it.`;
+}
+async function start(){
+  if(!S.sample||S.busy)return;S.fb=null;$("fb").textContent="";
+  const setting=$("custom").value.trim()||S.setting;
+  S.busy=true;$("chat").textContent="";thinking();
+  try{
+    const r=await S.sample.json(`Create a realistic everyday conversation scene for small-talk practice. Justin is a guy in his twenties in South Carolina.
+Setting: ${setting==="Surprise me"?"choose a fresh everyday setting":setting}.
+The other person is difficulty level ${S.level} of 4: ${LEVELS[S.level-1].d}
+Reply with only JSON: {"setting":"2-4 word name","scene":"2 sentences, second person, where Justin is and who is near him","name":"the person's first name","who":"one private line: their job, mood, why they're here, one interesting detail","opener":"their first line. At levels 2-4 usually a small acknowledgement, e.g. *glances up* Hey."}`,{modelTier:"quick",cache:false});
+    S.chat={setting:String(r.setting||setting),scene:String(r.scene||""),name:String(r.name||"Them"),who:String(r.who||""),level:S.level,turns:[{who:"them",text:String(r.opener||"Hey.")}]};
+    S.chat.rules=personRules(S.chat);
+  }catch(e){S.busy=false;renderChat();banner(err(e));return}
+  S.busy=false;banner("");renderChat();speak(S.chat.turns[0].text);$("box").focus();
+}
+async function send(text){
+  const ch=S.chat;if(!ch||S.busy||!text.trim())return;
+  ch.turns.push({who:"you",text:text.trim()});$("box").value="";S.busy=true;renderChat();
+  const m=thinking();
+  const turns=[{role:"user",content:ch.rules+"\n\nYour opening line was: "+ch.turns[0].text}];
+  ch.turns.slice(1).filter(t=>t.who!=="marcus").forEach(t=>turns.push({role:t.who==="you"?"user":"assistant",content:t.text}));
+  try{const {text:reply}=await S.sample(turns,{modelTier:"quick",cache:false,onText:({text})=>{m.textContent=text}});
+    ch.turns.push({who:"them",text:reply.trim()});speak(reply);
+  }catch(e){banner(err(e))}
+  S.busy=false;renderChat();$("box").focus();
+}
+function transcript(ch){return ch.turns.map(t=>(t.who==="you"?"Justin":t.who==="marcus"?"[Marcus hint]":ch.name)+": "+t.text).join("\n")}
+function playbookText(){return S.practices.map(p=>p.id+" | "+p.cat+" | "+p.text).join("\n")}
+async function marcus(){
+  const ch=S.chat;if(!ch||S.busy)return;S.busy=true;renderChat();const m=thinking("marcus");
+  try{const r=await S.sample.json(`Marcus is a warm, high-level conversationalist: curious, specific, picks up the most interesting detail, shares a little about himself, ends his turns with a hook. Justin is practising and is stuck. Here is the conversation so far:
+${transcript(ch)}
+
+Justin's playbook:
+${playbookText()}
+
+Write what Marcus would say next in Justin's place, in Justin's casual voice, 1-2 sentences. Then why it works in under 15 words, naming the playbook move.
+Reply with only JSON: {"line":"...","why":"..."}`,{modelTier:"quick",cache:false});
+    ch.turns.push({who:"marcus",text:String(r.line||""),why:String(r.why||"")});
+  }catch(e){banner(err(e))}
+  m.remove();S.busy=false;renderChat();
+}
+async function feedback(){
+  const ch=S.chat;if(!ch||S.busy)return;S.busy=true;renderChat();
+  const f=$("fb");f.textContent="";const box=el("div","fb");box.append(el("h2",null,"Reading your conversation…"));box.append(el("p","note","This takes a few seconds."));f.append(box);box.scrollIntoView({behavior:"smooth",block:"start"});
+  try{const r=await S.sample.json(`You are Justin's conversation coach. He's working to become a high-level conversationalist ("Marcus"). Give honest, warm feedback like a friend who's great at talking. Be specific: quote his actual words. Plain, simple language.
+Setting: ${ch.scene}
+Partner: ${ch.name}, level ${ch.level} (${LEVELS[ch.level-1].d})
+Conversation:
+${transcript(ch)}
+
+His playbook (id | category | practice):
+${playbookText()}
+
+Reply with only JSON:
+{"title":"short session title, e.g. Gym with Dre",
+"result":"one sentence headline of how it went, honest",
+"wins":["2-4 things he did well, each quoting him"],
+"tries":[{"text":"1-2 things to try next time","better":"a line he could have said instead"}],
+"lesson":"one sentence: the main takeaway",
+"earned":["ids from the playbook he clearly did well in this conversation"],
+"newPractices":[{"cat":"one of ${CATS.join(", ")}","text":"a new practice NOT already in the playbook, only if this session really showed one","example":"short example"}]}`,{cache:false});
+    S.fb={title:String(r.title||ch.setting),result:String(r.result||""),wins:(r.wins||[]).map(String),tries:(r.tries||[]).map(t=>({text:String(t.text||""),better:String(t.better||"")})),lesson:String(r.lesson||""),earned:(r.earned||[]).map(String).filter(id=>S.practices.some(p=>p.id===id)),newPractices:(r.newPractices||[]).slice(0,3).map(p=>({cat:CATS.includes(p.cat)?p.cat:"Keeping it going",text:String(p.text||""),example:String(p.example||"")})).filter(p=>p.text),saved:false};
+  }catch(e){S.fb=null;f.textContent="";banner(err(e))}
+  S.busy=false;renderChat();renderFb();
+}
+function renderFb(){
+  const f=$("fb");f.textContent="";const r=S.fb;if(!r)return;
+  const b=el("div","fb");b.append(el("h2",null,r.title));b.append(el("p",null,r.result));
+  const cols=el("div","cols");
+  const w=el("div");w.append(el("h3",null,"What you did well"));const wl=el("ul","clean wins");r.wins.forEach(x=>wl.append(el("li",null,x)));w.append(wl);
+  const t=el("div");t.append(el("h3",null,"Try next time"));const tl=el("ul","clean tries");r.tries.forEach(x=>{const li=el("li",null,x.text);if(x.better)li.append(el("span","better","Try: “"+x.better+"”"));tl.append(li)});t.append(tl);
+  cols.append(w,t);b.append(cols);
+  if(r.lesson)b.append(el("p","lesson",r.lesson));
+  const newly=r.earned.map(id=>S.practices.find(p=>p.id===id)).filter(p=>p&&!p.earned);
+  if(newly.length){b.append(el("h3",null,"Practices you earned"));const ul=el("ul","clean wins");newly.forEach(p=>ul.append(el("li",null,p.text)));b.append(ul)}
+  if(r.newPractices.length){const h=el("h3",null,"New for your playbook?");h.style.marginTop="18px";b.append(h);
+    r.newPractices.forEach(p=>{const row=el("div","sugg");const tx=el("div");tx.append(el("b",null,p.text));if(p.example)tx.append(el("span","better",p.example));const ab=el("button","btn alt",p.added?"Added":"Add");ab.disabled=!!p.added||!S.db;ab.onclick=async()=>{ab.disabled=true;if(await addPractice(p.cat,p.text,p.example,"session")){p.added=true;ab.textContent="Added"}else ab.disabled=false};row.append(tx,ab);b.append(row)})}
+  const act=el("div","tools");act.style.padding="20px 0 0";
+  const sv=el("button","btn hot",r.saved?"Saved to journal":"Save to journal");sv.disabled=r.saved||!S.db;sv.onclick=saveSession;
+  const kg=el("button","btn alt","Keep talking");kg.onclick=()=>{S.fb=null;f.textContent="";$("box").focus()};
+  act.append(sv,kg);if(!S.db)act.append(el("span","note","Saving needs this page opened in Claude."));b.append(act);f.append(b);
+}
+async function saveSession(){
+  const ch=S.chat,r=S.fb;if(!ch||!r||!S.db||r.saved)return;r.saved=true;renderFb();
+  try{const ref=S.db.collection("sessions").doc();const today=new Date();const date=today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
+    await ref.set({title:r.title,date,setting:ch.setting,scene:ch.scene,partner:ch.name,level:ch.level,transcript:ch.turns.map(t=>({who:t.who,text:t.text})),result:r.result,wins:r.wins,tries:r.tries,lesson:r.lesson,createdAt:Date.now()});
+    for(const id of r.earned){const p=S.practices.find(x=>x.id===id);if(p&&!p.earned)await S.db.doc("practices/"+id).update({earned:true,earnedIn:ref.id,earnedTitle:r.title})}
+  }catch(e){r.saved=false;banner(e&&e.code==="quota_exceeded"?"Your journal is full. Delete an old session to make room.":"Couldn't save. Try again.")}
+  renderFb();
+}
+
+/* ---------- playbook ---------- */
+async function addPractice(cat,text,example,source){
+  if(!S.db||!text.trim())return false;const order=Math.max(0,...S.practices.map(p=>p.order||0))+1;
+  const id=text.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)+"-"+Date.now().toString(36);
+  try{await S.db.doc("practices/"+id).set({cat,text:text.trim(),example:(example||"").trim(),earned:false,source,order,createdAt:Date.now()});return true}catch(e){banner("Couldn't add that. Try again.");return false}
+}
+function renderPlaybook(){
+  const w=$("playbook");w.textContent="";
+  if(!S.practices.length){w.append(el("p","note",S.db?"Your playbook is empty. Add your first practice above.":"Open this page in Claude to see your playbook."));return}
+  CATS.forEach(c=>{const items=S.practices.filter(p=>p.cat===c);if(!items.length)return;
+    const sec=el("div","cat");const h=el("h2",null,c);h.append(el("small",null,items.filter(p=>p.earned).length+" of "+items.length+" earned"));sec.append(h);
+    items.forEach(p=>{const r=el("div","pr");r.id="p-"+p.id;
+      const ck=el("button","check"+(p.earned?" on":""),p.earned?"✓":"");ck.title=p.earned?"Earned. Click to unmark":"Mark as earned";ck.setAttribute("aria-label",ck.title);ck.disabled=!S.db;
+      ck.onclick=async()=>{ck.disabled=true;try{await S.db.doc("practices/"+p.id).update(p.earned?{earned:false,earnedIn:"",earnedTitle:""}:{earned:true,earnedIn:"",earnedTitle:"Marked by you"})}catch(e){banner("Couldn't update. Try again.")}ck.disabled=false};
+      const tx=el("div");tx.append(el("span",null,p.text));if(p.example)tx.append(el("span","ex",p.example));
+      if(p.earned&&p.earnedTitle){const fr=el("span","from");if(p.earnedIn){const a=el("button","link","Earned in: "+p.earnedTitle);a.onclick=()=>{location.hash="journal";setTimeout(()=>{const d=document.getElementById("s-"+p.earnedIn);if(d){d.open=true;d.scrollIntoView({block:"start"})}},50)};fr.append(a)}else fr.textContent=p.earnedTitle;tx.append(el("br"),fr)}
+      const del=el("button","x","Remove");del.disabled=!S.db;del.onclick=async()=>{if(del.dataset.sure){try{await S.db.doc("practices/"+p.id).delete()}catch(e){banner("Couldn't remove. Try again.")}}else{del.dataset.sure="1";del.textContent="Sure?";setTimeout(()=>{delete del.dataset.sure;del.textContent="Remove"},3000)}};
+      r.append(ck,tx,del);sec.append(r)});
+    w.append(sec)});
+}
+const ac=$("addCat");CATS.forEach(c=>ac.append(el("option",null,c)));
+$("addForm").onsubmit=async e=>{e.preventDefault();if(await addPractice($("addCat").value,$("addText").value,$("addEx").value,"you")){$("addText").value="";$("addEx").value=""}};
+
+/* ---------- journal ---------- */
+function renderJournal(){
+  const w=$("journal");w.textContent="";
+  if(!S.sessions.length){w.append(el("p","note",S.db?"No sessions yet. Finish a practice and save it.":"Open this page in Claude to see your journal."));return}
+  S.sessions.forEach(s=>{const d=el("details","sess");d.id="s-"+s.id;const sm=el("summary");const l=el("div");
+    l.append(el("h3",null,s.title));const m=el("div","meta");m.append(el("span","lvl","Level "+s.level));m.append(fmtDate(s.date)+(s.partner?" · with "+s.partner:""));l.append(m);
+    if(s.result)l.append(el("p",null,s.result));sm.append(l,el("span","meta","Open"));d.append(sm);
+    const cols=el("div","cols");const a=el("div");a.append(el("h3",null,"What you did well"));const al=el("ul","clean wins");(s.wins||[]).forEach(x=>al.append(el("li",null,x)));a.append(al);
+    const b=el("div");b.append(el("h3",null,"Try next time"));const bl=el("ul","clean tries");(s.tries||[]).forEach(x=>{const li=el("li",null,x.text);if(x.better)li.append(el("span","better","Try: “"+x.better+"”"));bl.append(li)});b.append(bl);
+    cols.append(a,b);d.append(cols);if(s.lesson)d.append(el("p","lesson",s.lesson));
+    const tr=el("div","trans");(s.transcript||[]).forEach(t=>bubble({who:t.who,text:t.text,name:s.partner},tr));d.append(tr);
+    const del=el("button","x","Delete session");del.onclick=async()=>{if(del.dataset.sure){try{await S.db.doc("sessions/"+s.id).delete()}catch(e){banner("Couldn't delete. Try again.")}}else{del.dataset.sure="1";del.textContent="Click again to delete";setTimeout(()=>{delete del.dataset.sure;del.textContent="Delete session"},3000)}};
+    d.append(del);w.append(d)});
+}
+
+/* ---------- voice ---------- */
+function speak(t){if(S.tts&&$("tts").checked)S.tts.speak(plain(t)||t,{voice:"rounded"}).catch(()=>{})}
+$("mic").onclick=()=>{const d=S.dict;if(!d)return;if(d.active()){d.stop().catch(()=>{});return}d.start().catch(e=>{if(e.code==="not_granted"||e.code==="unavailable")$("mic").hidden=true})};
+
+/* ---------- tabs ---------- */
+function route(){const h=(location.hash||"#practice").slice(1);const tab=["practice","playbook","journal"].includes(h)?h:"practice";
+  document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.tab===tab));
+  ["practice","playbook","journal"].forEach(t=>$("v-"+t).hidden=t!==tab)}
+addEventListener("hashchange",route);
+
+$("composer").onsubmit=e=>{e.preventDefault();send($("box").value)};
+$("box").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send($("box").value)}});
+$("box").addEventListener("input",()=>{const b=$("box");b.style.height="auto";b.style.height=Math.min(160,b.scrollHeight)+"px"});
+$("marcusBtn").onclick=marcus;$("endBtn").onclick=feedback;
+$("newBtn").onclick=()=>{S.chat=null;S.fb=null;$("fb").textContent="";renderChat()};
+
+function renderAll(){renderHeader();renderPlaybook();renderJournal()}
+try{const c=JSON.parse(localStorage.getItem("as-chat")||"null");if(c&&c.turns)S.chat=c}catch(e){}
+route();renderSetup();renderChat();renderAll();
+
+(async()=>{
+  const c=window.claude;if(!c||!c.use){banner("Open this page in Claude to practise and save sessions.");return}
+  const [db,sample,tts,dict]=await Promise.all(["db","sample","tts","dictation"].map(n=>c.use(n).catch(()=>null)));
+  S.sample=sample;S.tts=tts;S.dict=dict;S.db=db;
+  if(tts)$("ttsWrap").hidden=false;
+  if(dict){$("mic").hidden=false;dict.onFinal(({text})=>{const b=$("box");b.value=(b.value?b.value:"")+(b.value?text:text.trimStart());b.dispatchEvent(new Event("input"))});dict.onPartial(({text})=>{$("partial").textContent=text});dict.onState(({state})=>{$("mic").classList.toggle("live",state!=="idle");if(state==="idle")$("partial").textContent=""})}
+  renderChat();
+  if(!db){banner("Open this page in Claude to load your playbook and journal.");return}
+  const timer=setTimeout(()=>banner("Your playbook is taking a while to load. It may be out of date."),10000);
+  db.collection("practices").orderBy("order").onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(timer);banner("")}S.practices=s.docs.map(d=>({id:d.id,...d.data()}));renderHeader();renderPlaybook();if(S.fb)renderFb()},()=>{clearTimeout(timer);banner("Couldn't load your playbook.")});
+  db.collection("sessions").orderBy("createdAt","desc").onSnapshot(s=>{S.sessions=s.docs.map(d=>({id:d.id,...d.data()}));renderHeader();renderJournal();if(!S.chat)renderChat()},()=>banner("Couldn't load your journal."));
+})();
+}
+</script>
