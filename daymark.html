@@ -354,6 +354,17 @@ input[type=range].acc::-moz-range-thumb{background:var(--ac)}
 .stepper{display:flex;align-items:center;gap:6px}
 .stepper input[type=number]{width:78px;height:32px;border-radius:999px;border:1px solid var(--line2);background:var(--bg);text-align:center;font-weight:600;outline:none;font-variant-numeric:tabular-nums}
 .stepper input[type=number]:focus{border-color:var(--acb)}
+.pl-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:34px 0 14px}
+.pl-head h2{font-family:var(--serif);font-weight:400;font-size:34px;margin:0}
+.pillars{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.pl{border:1px solid var(--line);border-radius:14px;background:var(--s1);padding:18px 18px 16px;display:flex;flex-direction:column;gap:8px}
+.pl.star{border-color:var(--acb);background:linear-gradient(180deg,rgba(227,238,75,.06),transparent 60%),var(--s1)}
+.pl .pt{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--mu)}
+.pl.star .pt{color:var(--ac)}
+.pl .pg{font-family:var(--serif);font-size:22px;line-height:1.15;color:var(--tx);outline:none;border-radius:6px}
+.pl .ph2{font-size:13px;line-height:1.55;color:#BDBAB3;outline:none;border-radius:6px}
+.pl [contenteditable]:focus{background:rgba(255,255,255,.04)}
+.pl .src{font-size:11.5px;color:var(--sub);margin-top:auto;padding-top:6px}
 .g-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
 .stat{border:1px solid var(--line);border-radius:14px;background:var(--s1);padding:16px 18px}
 .stat .v{font-size:28px;font-weight:600;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
@@ -519,6 +530,8 @@ input[type=range].acc::-moz-range-thumb{background:var(--ac)}
     </div>
     <div class="strip" id="gStrip"></div>
     <div class="g-stats" id="gStats"></div>
+    <div class="pl-head"><h2>Supporting goals</h2><span class="muted">Everything that makes the climb possible. Click any text to edit it.</span></div>
+    <div class="pillars" id="gPillars"></div>
   </section>
 </main>
 
@@ -588,68 +601,90 @@ const CATS = {
 /* =====================================================================
    3. DATA STORE  (localStorage-persisted, single source of truth)
    ===================================================================== */
-const LS_KEY='daymark.2027.v1', LS_UI='daymark.2027.ui';
-const DEFAULT_THEMES=['Show up and improvise','Find your people','','','','','','','','','',''];
+const LS_KEY='daymark.2027.v2', LS_UI='daymark.2027.ui';
+const DEFAULT_THEMES=['Lay the foundation','Find your people','Say yes more','Less scroll, more life','Sharpen the edge','Halfway honest','Go after it','See the bigger map','Interview season','Stay in the middle','Gratitude over grind','Decide and move'];
 const SEED_MONTHS = [
-  {s:'Kick off with the Starter workshop. Personally invite the first 50 warm leads. Goal: 33+ sign-ups.', a:['Draft the Starter workshop outline','Email 50 warm leads a personal invite','Record a 60-second welcome video']},
-  {s:'Partner with two creators for a co-hosted workshop. Find your people and borrow their audiences.', a:['Shortlist 5 partner creators','Pitch the joint workshop','Prepare the partner landing page']},
-  {s:'Ship the Tutorial series — one practical build per week. Repurpose each into 3 short clips.', a:['Script tutorials 1–4','Set up the clip repurposing workflow','Publish the series hub page']},
-  {s:'Quiet consolidation month. Interview 10 members about what made them stay.', a:['Book 10 member interviews','Synthesize the top 3 retention reasons','Refresh onboarding emails']},
-  {s:'Referral week: reward members who bring a friend. Make sharing effortless.', a:['Design the referral reward','Write the referral email sequence','Create shareable invite cards']},
-  {s:'Repeat the campaign that brought in the most members. Goal: 34+ sign-ups.', a:['Audit Jan–May acquisition sources','Relaunch the best campaign','Collect 5 member stories']},
-  {s:'Run the Build challenge — 14 days, one AI money project shipped by every participant.', a:['Write the challenge brief','Line up 3 guest judges','Prepare daily prompt emails']},
-  {s:'Summer slowdown. Keep the weekly rhythm, batch content for autumn while travelling.', a:['Batch 6 YouTube videos','Schedule August emails','Plan the September relaunch']},
-  {s:'Autumn relaunch. New cohort, new pricing page, a fresh founding-member story.', a:['Update the pricing page','Open the autumn cohort','Host a live Q&A']},
-  {s:'Masterclass month. Teach the single most valuable workflow in the squad.', a:['Outline the masterclass','Build the bonus template pack','Promote to the waitlist']},
-  {s:'Black Friday push with an annual plan offer. Lean on testimonials.', a:['Write the offer page','Prepare the 5-email launch','Gather 10 testimonials']},
-  {s:'Celebrate the year. Recap wins, thank the community, set up 2028.', a:['Publish the year-in-review','Send personal thank-you notes','Draft the 2028 goal']},
+  {s:'Rebuild the résumé around results, not duties. Start the gym and daily prayer at fixed times. New habits take about 66 days on average to feel automatic (Lally et al., 2010), so expect January and February to feel forced.', a:['Write 5 accomplishment bullets with numbers','Lock gym days + time: Mon / Wed / Fri','Set the cue: “after I wake up, before my phone, I pray”']},
+  {s:'Friendship is mostly hours together: roughly 50 hours to become casual friends and 90 to become friends (Hall, 2019). Pick ONE recurring group so you see the same faces every week, and be the one who invites.', a:['Join one weekly club, league or church group','Invite one coworker to lunch','Start the 30-day fast-food-free run']},
+  {s:'Coffee-chat sprint: 10 conversations with people one step ahead of you. Acquaintances and moderately weak ties lead to more job moves than close friends do (Granovetter, 1973; Rajkumar et al., 2022).', a:['List 20 people in roles you want','Send 5 short coffee-chat asks','Prepare 3 deeper questions to ask each person']},
+  {s:'Phone reset. Capping social media at about 30 minutes a day for three weeks reduced loneliness and depression in a randomized study (Hunt et al., 2018). Replace the scroll with something, don’t just remove it.', a:['Set app limits: 30 min of social media total','Move the charger out of the bedroom','Pick the replacement: 10 pages, a walk or a call']},
+  {s:'Close the skills gap for the role you want next. One certification or proof-of-work piece that shows you can do the next job, not just the current one.', a:['Find the skill most target job posts ask for','Book study blocks on the calendar','Plan the Chicago scouting weekend']},
+  {s:'Mid-year check-in. Ask your manager directly about growth: title, scope and timeline. A vague answer is an answer, so start the outside search in July if you get one.', a:['Write your case: wins, scope, the ask','Hold the mid-year check-in','Count career reps: on pace for 50?']},
+  {s:'Application season. Lead with referrals from the spring coffee chats. Two tailored applications a week beat twenty generic ones.', a:['Shortlist 15 target companies','Ask 3 contacts for referrals','Tailor the résumé per role (30 min max)']},
+  {s:'Scout NYC / NJ. Look at job density in your field, rent against pay, and how the city feels. It’s research for 2028 as much as a trip.', a:['Book the NYC / NJ weekend','Meet one person in your field there','Compare pay vs. rent for 3 cities']},
+  {s:'Practice interviews out loud. Slow your voice, pause before you answer, tell stories (situation → action → result). Ask follow-up questions: people who ask more of them are better liked (Huang et al., 2017).', a:['Write 6 situation-action-result stories','Do 2 mock interviews','Prepare questions for every interviewer']},
+  {s:'Steady under pressure. Name the feeling in words to take its edge off (Lieberman et al., 2007), breathe slowly at about 6 breaths a minute, and wait 24 hours before reacting to anyone’s BS.', a:['5 minutes of slow breathing daily','Use the 24-hour rule at least once','Scout San Diego / SF']},
+  {s:'Write three good things each night for a week. In one study, doing this lifted happiness for six months (Seligman et al., 2005). Keep the career push steady through interviews and offers.', a:['Three good things for 7 nights','Thank 3 people who helped you this year','Follow up on or negotiate offers']},
+  {s:'Checkpoint: if the coordinator role hasn’t changed, the full search starts now. That was the deal. Then plan 2028: big city, Europe, next chapter.', a:['Coordinator checkpoint (Dec 1)','Write the 2028 goal','Review the year: what actually mattered?']},
 ];
+function seedPillars(){
+  const P=(title,goal,how,src,star=false)=>({id:uid(),title,goal,how,src,star});
+  return [
+    P('Career','Out of the coordinator role (promotion or new company) by December 2027.','Two career reps a week: an application, a coffee chat, a referral ask or a skill session. Most job moves come through people, especially acquaintances, so spend half your reps talking to someone.','Granovetter, 1973 · Rajkumar et al., Science 2022',true),
+    P('Friends','Two or three real friends in this city by December.','Join one recurring group and show up every week, say yes to one plan a week, and be the one who invites. It takes about 50 hours together to become casual friends and about 90 to become friends, so protect those hours.','Hall, 2019'),
+    P('Faith','Pray every day, and never miss two days in a row.','Attach it to something you already do: “after I wake up, before I touch my phone, I pray.” If-then plans like this reliably raise follow-through.','Gollwitzer & Sheeran, 2006'),
+    P('Food','Fast food down to zero, starting with a 30-day fast-food-free run in February.','Sunday meal prep, plus one go-to backup meal at home for tired nights. People who cook at home more often eat better overall.','Wolfson & Bleich, 2015'),
+    P('Gym','Three workouts a week, every week: 150 in 2027.','Same days, same time, bag packed by the door. The first two months are the hard part. Guidelines call for 150+ minutes of activity and 2+ strength days a week.','Lally et al., 2010 · WHO, 2020'),
+    P('Look sharp','Clear skin, groomed brows and a beard style that fits your face by summer.','Gentle cleanser, moisturizer and SPF 30+ every morning, and a dermatologist if acne lingers. Ask a barber to shape your brows and test a goatee. Cheekbones and jawline show more as body fat drops, so the gym does double duty. Skip “mewing”-style hacks: there’s no good evidence for them.','American Academy of Dermatology'),
+    P('Conversation','One deeper conversation every week.','Ask follow-up questions: people who ask more of them are better liked. People also underestimate how much others enjoy deep talk, and how much they’re liked after a conversation. Slow your pace and let pauses sit.','Huang et al., 2017 · Kardas et al., 2022 · Boothby et al., 2018'),
+    P('Steady mind','Stay yourself. No partner, boss, friend or parent gets to run your mood.','Name the feeling in words (“I’m irritated”), which calms the brain’s alarm response. Use a 24-hour rule before reacting. Write down your values so you notice when you start bending them for someone.','Lieberman et al., 2007'),
+    P('Phone','Social media at 30 minutes a day or less, and the phone sleeps outside the bedroom.','Capping social media at about 30 minutes a day for three weeks reduced loneliness and depression in a randomized study. Replace the scroll with 10 pages, a walk or a call.','Hunt et al., 2018'),
+    P('Big cities','Scout two or three cities in 2027 to choose a 2028 move.','Long weekends in Chicago, NYC / NJ and San Diego / SF; the dates on your timeline are placeholders, so drag them. Meet one person in your field in each and compare pay against rent. Europe is the 2028 stretch.',''),
+    P('Slow down','Slow down and do one meaningful thing every day.','Breathe slowly, about 6 breaths a minute for 5 minutes. Write three good things each night for a week; in one study this lifted happiness for six months. Meaning can be small: a call home, a kind act, 20 minutes on something you love.','Lehrer & Gevirtz, 2014 · Seligman et al., 2005'),
+  ];
+}
 function seedState(){
   const E=(title,cat,m1,d1,m2,d2,goal=false,notes='')=>({id:uid(),title,cat,s:idx(m1,d1),e:idx(m2,d2),goal,notes});
+  const W=(title,short,days,goal=false)=>({id:uid(),title,short,days,goal,done:{}});
   return {
-    v:1,
-    goal:{name:'AI Money Squad', start:600, current:600, target:1000, unit:'members'},
-    milestones:{}, // monthIndex -> override value
+    v:2,
+    goal:{name:'Next-level career move', start:0, current:0, target:100, unit:'career reps'},
+    milestones:{},
     events:[
-      E('Cape Town','location',0,8,0,20),
-      E('China','location',2,18,2,30),
-      E('Portugal','location',5,26,6,4),
-      E('Greece','location',7,9,7,21),
-      E('Munich','location',8,17,8,26),
-      E('Starter workshop','project',0,11,0,22,true,'Live 2-week cohort for brand-new members.'),
-      E('Partner workshop','project',1,8,1,19,true),
-      E('Tutorial series','project',2,1,2,14,true),
-      E('Referral week','project',4,17,4,23,true),
-      E('Member stories','project',5,1,5,8,true),
-      E('First-week wins','project',5,10,5,22,true,'Help every new member get a win in week one.'),
-      E('Build challenge','project',6,12,6,25,true),
-      E('Masterclass launch','project',9,11,9,22,true),
-      E('Black Friday push','project',10,22,10,29,true),
-      E('Home office refresh','project',3,12,3,23,false),
+      E('Chicago scouting','location',4,21,4,23,false,'Placeholder dates: drag to move.'),
+      E('NYC / NJ scouting','location',7,13,7,15,false,'Placeholder dates: drag to move.'),
+      E('San Diego / SF scouting','location',9,8,9,11,false,'Placeholder dates: drag to move.'),
+      E('Career audit + résumé','project',0,11,0,24,true,'Rewrite around results, not duties.'),
+      E('LinkedIn + story bank','project',1,1,1,14,true),
+      E('Coffee-chat sprint (10)','project',2,1,3,11,true,'10 conversations with people one step ahead.'),
+      E('Skill / certification sprint','project',4,3,5,13,true),
+      E('Target-company applications','project',6,5,7,29,true,'Lead with referrals.'),
+      E('Interview season','project',8,6,9,31,true),
+      E('Offers + transition','project',10,8,11,19,true),
+      E('Gym foundation (66 days)','project',0,4,2,10,false,'Habits take ~66 days on average to stick.'),
+      E('Fast-food-free 30','project',1,1,2,2,false),
+      E('Club / league · spring','project',1,15,4,16,false,'One recurring group, same faces weekly.'),
+      E('Skin + grooming reset','project',2,15,5,12,false),
+      E('Phone reset (30 days)','project',3,5,4,4,false,'Social media ≤ 30 min/day.'),
+      E('Club / league · fall','project',8,12,10,21,false),
       E("New Year's Day",'event',0,1,0,1),
-      E('Happy birthday!','birthday',3,6,3,6),
-      E('Launch day','event',5,10,5,10,true),
-      E('Team offsite','event',8,30,8,30),
-      E("Mom's birthday",'birthday',9,14,9,14),
+      E('Easter Sunday','event',2,28,2,28),
+      E('Mid-year career check-in','event',5,28,5,28,true,'Ask about title, scope and timeline.'),
+      E('Coordinator checkpoint','event',11,1,11,1,true,'Moved up or out? If not, the full search starts today.'),
       E('Christmas','event',11,25,11,25),
-      E("New Year's Eve",'event',11,31,11,31),
+      E('Plan 2028: city / Europe','event',11,28,11,28),
     ],
     weekly:[
-      {id:uid(), title:'Plan email marketing', short:'Email plan', wd:4, goal:true, done:{}},
-      {id:uid(), title:'Publish a YouTube video', short:'YouTube', wd:1, goal:true, done:{}},
-      {id:uid(), title:'Tech Support', short:'Tech Support', wd:2, goal:false, done:{}},
-      {id:uid(), title:'Thursday Mastermind', short:'Mastermind', wd:3, goal:false, done:{}},
+      W('Pray & reflect','Pray',[0,1,2,3,4,5,6]),
+      W('One meaningful thing','Meaning',[0,1,2,3,4,5,6]),
+      W('Gym','Gym',[0,2,4]),
+      W('Career rep: apply, chat or study','Career rep',[1,5],true),
+      W('Say yes to one plan','Social',[3]),
+      W('Meal prep','Meal prep',[6]),
+      W('Screen-time check','Screen check',[6]),
     ],
     months: SEED_MONTHS.map((x,i)=>({theme:DEFAULT_THEMES[i], strategy:x.s, actions:x.a.map(t=>({id:uid(),text:t,done:false})), reflection:{}})),
     circles:{},
     boards:{},
+    pillars:seedPillars(),
+    annualTheme:'Slow down. Mean it.',
   };
 }
 let state = load();
 const ui = Object.assign({view:'year', month:0, ymode:'timeline', filter:'all', boardScope:'month', side:true, openWeekly:null}, loadUI());
 let circleMode=false, selItem=null;
 function load(){
-  try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s && s.v===1 && s.goal) return s; }catch(e){}
+  try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s && s.goal){ for(const w of s.weekly||[]) if(!w.days) w.days=[w.wd??0]; if(!s.pillars) s.pillars=seedPillars(); return s; } }catch(e){}
   return seedState();
 }
 function loadUI(){ try{ return JSON.parse(localStorage.getItem(LS_UI))||{}; }catch(e){ return {}; } }
@@ -662,8 +697,9 @@ function linearMilestone(m){ const g=state.goal; return Math.round(g.start+(g.ta
 function milestone(m){ const o=state.milestones[m]; return (o!==undefined && o!==null && o!=='') ? Number(o) : linearMilestone(m); }
 function evById(id){ return state.events.find(e=>e.id===id); }
 function wkById(id){ return state.weekly.find(w=>w.id===id); }
-/** count occurrences of weekday wd in the year / a month */
-function occurrences(wd, m=null){ const out=[]; const a=m===null?0:MSTART[m], b=m===null?364:MSTART[m]+MDAYS[m]-1; for(let i=a;i<=b;i++) if(wday(i)===wd) out.push(i); return out; }
+/** day indices on which a weekly item (days = weekday list, Mon=0) occurs, in the year or one month */
+function occurrences(days, m=null){ const out=[]; const a=m===null?0:MSTART[m], b=m===null?364:MSTART[m]+MDAYS[m]-1; for(let i=a;i<=b;i++) if(days.includes(wday(i))) out.push(i); return out; }
+function dayLbl(w){ const d=[...w.days].sort(); if(d.length===7) return 'Daily'; if(d.join()==='0,1,2,3,4') return 'Weekdays'; return d.map(x=>WDS[x]).join(' '); }
 function passFilter(cat, goal){
   const f=ui.filter; if(f==='all') return true; if(f==='goal') return !!goal; return f===cat;
 }
@@ -1109,7 +1145,7 @@ function renderFilterMenu(){
   $('#filterLbl').textContent=FILTERS.find(f=>f[0]===ui.filter)[1];
   $('#filterBtn').classList.toggle('on', ui.filter==='goal');
   $('#filterMenu').innerHTML=FILTERS.map(([k,l])=>`<button data-f="${k}" class="${ui.filter===k?'sel':''} ${k==='goal'?'goal':''}">${k==='all'?ic('grid'):k==='goal'?'<span class="ring" style="width:11px;height:11px"></span>':catIcon(k)}${l}</button>`).join('')
-   + `<hr><button data-act="export">${ic('copy')}Copy backup (JSON)</button><button data-act="reset">${ic('reset')}Reset demo data</button>`;
+   + `<hr><button data-act="export">${ic('copy')}Copy backup (JSON)</button><button data-act="reset">${ic('reset')}Reset to starter plan</button>`;
 }
 
 /* =====================================================================
@@ -1134,14 +1170,14 @@ function renderYear(){
 }
 function renderWeekly(){
   const items=state.weekly.map(w=>{
-    const occ=occurrences(w.wd).length, done=occurrences(w.wd).filter(i=>w.done[i]).length;
-    return `<div class="wk ${w.goal?'goal':''} ${ui.openWeekly===w.id?'open':''}" data-wkopen="${w.id}" title="Click to log weeks"><span class="day">${WDS[w.wd]}</span><span>${esc(w.title)}</span><span class="tally">${done} / ${occ}</span></div>`;
+    const occ=occurrences(w.days).length, done=occurrences(w.days).filter(i=>w.done[i]).length;
+    return `<div class="wk ${w.goal?'goal':''} ${ui.openWeekly===w.id?'open':''}" data-wkopen="${w.id}" title="Click to log weeks"><span class="day">${dayLbl(w)}</span><span>${esc(w.title)}</span><span class="tally">${done} / ${occ}</span></div>`;
   }).join('');
   let grid='';
   const ow=wkById(ui.openWeekly);
   if(ow){
-    const occ=occurrences(ow.wd);
-    grid=`<div class="wk-grid ${ow.goal?'goal':''}"><span class="micro" style="white-space:nowrap">${WDS[ow.wd]} · ${esc(ow.short||ow.title)}</span><div class="boxes">${occ.map(i=>`<button class="bx ${ow.done[i]?'done':''}" data-wkbox="${ow.id}" data-i="${i}" title="${fmtLong(i)}"></button>`).join('')}</div><button class="btn sm" data-wkedit="${ow.id}">${ic('pen')}Edit</button></div>`;
+    const occ=occurrences(ow.days);
+    grid=`<div class="wk-grid ${ow.goal?'goal':''}"><span class="micro" style="white-space:nowrap">${dayLbl(ow)} · ${esc(ow.short||ow.title)}</span><div class="boxes">${occ.map(i=>`<button class="bx ${ow.done[i]?'done':''}" data-wkbox="${ow.id}" data-i="${i}" title="${fmtLong(i)}"></button>`).join('')}</div><button class="btn sm" data-wkedit="${ow.id}">${ic('pen')}Edit</button></div>`;
   }
   $('#yWeekly').innerHTML=`<div class="wl">${ic('repeat')}Weekly plans</div>${items}<button class="wk-add" data-wkadd>${ic('plus')}Add weekly</button>${grid}`;
   $('#yWeekly').style.opacity = (ui.filter==='all'||ui.filter==='weekly'||ui.filter==='goal')?1:.45;
@@ -1185,7 +1221,7 @@ function matrixHTML(){
     for(let d=1;d<=31;d++){
       if(d>MDAYS[m]){ days+=`<div class="dc na"></div>`; continue; }
       const i=idx(m,d), w=wday(i);
-      const dots=state.weekly.filter(x=>x.wd===w && passFilter('weekly',x.goal)).map(x=>`<i class="${x.goal?'g':''} ${x.done[i]?'done':''}"></i>`).join('');
+      const dots=state.weekly.filter(x=>x.days.includes(w) && passFilter('weekly',x.goal)).map(x=>`<i class="${x.goal?'g':''} ${x.done[i]?'done':''}"></i>`).join('');
       days+=`<div class="dc ${w>=5?'we':''} ${state.circles[i]?'circ':''} ${i===TODAY?'today':''}" data-i="${i}"><span class="n">${d}</span>${dots?`<span class="dots">${dots}</span>`:''}</div>`;
     }
     const msv=milestone(m), edited=state.milestones[m]!==undefined;
@@ -1218,7 +1254,7 @@ function dayTip(i){
   const loc=items.filter(e=>e.cat==='location').map(e=>e.title);
   let h=`<b>${fmtLong(i)}</b>${loc.length?` <span class="k">· ${esc(loc.join(', '))}</span>`:''}`;
   const rest=items.filter(e=>e.cat!=='location');
-  const wk=state.weekly.filter(w=>w.wd===wday(i));
+  const wk=state.weekly.filter(w=>w.days.includes(wday(i)));
   for(const e of rest) h+=`<div class="${e.goal?'g':'k'}">${CATS[e.cat].label} · ${esc(e.title)}</div>`;
   for(const w of wk) h+=`<div class="${w.goal?'g':'k'}">${w.done[i]?'✓':'↻'} ${esc(w.title)}</div>`;
   if(state.circles[i]) h+=`<div class="g">◯ Circled</div>`;
@@ -1292,7 +1328,7 @@ yBody.addEventListener('click',e=>{
    10. VIEW: MONTH  (hero, flip calendar, contextual goal sidebar)
    ===================================================================== */
 function monthActionStats(m){
-  const occ=state.weekly.filter(w=>w.goal).flatMap(w=>occurrences(w.wd,m).map(i=>!!w.done[i]));
+  const occ=state.weekly.filter(w=>w.goal).flatMap(w=>occurrences(w.days,m).map(i=>!!w.done[i]));
   const acts=state.months[m].actions.map(a=>a.done);
   const all=occ.concat(acts); return {done:all.filter(Boolean).length, total:all.length};
 }
@@ -1327,7 +1363,7 @@ function renderMonth(){
       if(inM){
         for(const ev of state.events.filter(e=>e.s===i&&e.e===i&&e.cat!=='location'&&e.cat!=='project'&&passFilter(e.cat,e.goal)))
           pills+=`<div class="mpill ${ev.goal?'goal':''}" data-id="${ev.id}" title="${esc(ev.title)}"><span class="d"></span><span class="t">${esc(ev.title)}</span></div>`;
-        for(const wk of state.weekly.filter(x=>x.wd===wday(i)&&passFilter('weekly',x.goal)))
+        for(const wk of state.weekly.filter(x=>x.days.includes(wday(i))&&passFilter('weekly',x.goal)))
           pills+=`<div class="mpill ${wk.goal?'goal':''} ${wk.done[i]?'done':''}" data-wk="${wk.id}" data-i="${i}" title="${esc(wk.title)} — click to check off"><span class="ck">${ic('check')}</span><span class="t">${esc(wk.short||wk.title)}</span></div>`;
       }
       cells+=`<div class="cell ${inM?'':'out'} ${k>=5?'we':''} ${inM&&state.circles[i]?'circ':''}" ${inM?`data-i="${i}"`:''} style="padding-top:8px"><span class="dn">${dn}</span><div class="pills" style="margin-top:${padTop-34+6}px">${pills}</div></div>`;
@@ -1406,11 +1442,11 @@ const ART = {
   door:`<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#0E0F11"/><g fill="none" stroke="#F2EFE9" stroke-width=".55">${[0,1,2,3,4].map(i=>`<rect x="${10+i*7}" y="${12+i*6}" width="${80-i*14}" height="${80-i*10}" opacity="${.8-i*.13}"/>`).join('')}</g><path d="M44 72 V52 a6 6 0 0 1 12 0 V72 Z" fill="#F2EFE9" opacity=".85"/></svg>`,
 };
 const BOARD_WORDS=[
-  ['Show up. *Improvise.* Repeat.','Ship before it feels ready.'],['Your people are *out there*.','Ask. Invite. Collaborate.'],['Teach what you *just* learned.','One tutorial a week.'],['Listen *closer*.','Small rooms, real stories.'],['Make sharing *effortless*.','Every member is a messenger.'],['Do more of *what works*.','Momentum loves repetition.'],['Build in *public*.','Fourteen days. One shipped thing.'],['Rest is part of *the plan*.','Batch, then breathe.'],['Begin *again*, wiser.','Fresh cohort, fresh energy.'],['Go *deep* on one thing.','Depth over breadth.'],['Let proof do *the talking*.','Testimonials > adjectives.'],['Look how *far* we came.','Thank everyone. Twice.'],
+  ['Lay the *foundation*.','Pray first. Then plan.'],['Your people are *out there*.','Same room, every week.'],['Say *yes* more.','Ask one more question.'],['Less scroll, *more life*.','Phone sleeps outside.'],['Sharpen *the edge*.','Skills you can prove.'],['Halfway. *Be honest.*','Ask for what you want.'],['Go *after it*.','Referrals over randoms.'],['See the *bigger map*.','Chicago. NYC. San Diego.'],['Slow voice. *Steady mind.*','Pause before you answer.'],['Stay *in the middle*.','24 hours before you react.'],['Gratitude over *grind*.','Three good things, every night.'],['Decide and *move*.','2028 is already loading.'],
 ];
 function seedBoard(key){
-  const annual=key==='annual', m=annual?0:+key, th=annual?'One goal. Every week.':(state.months[m].theme||`${MNAMES[m]}, *on purpose*.`);
-  const words=annual?['One *goal*. Every week.','Small steps, compounding.']:BOARD_WORDS[m];
+  const annual=key==='annual', m=annual?0:+key, th=annual?'Out of the coordinator chair by December.':(state.months[m].theme||`${MNAMES[m]}, *on purpose*.`);
+  const words=annual?['Slow down. *Mean it.*','Pray. Lift. Reach out.']:BOARD_WORDS[m];
   const arts=['summit','waves','orbit','moon','pines','door'];
   const a1=arts[(m)%6], a2=arts[(m+2)%6], a3=arts[(m+4)%6];
   const g=state.goal;
@@ -1418,7 +1454,7 @@ function seedBoard(key){
     {id:uid(),type:'art',art:annual?'summit':a1,cap:annual?'The summit':MNAMES[m],x:3,y:7,w:16,rot:-6,z:1},
     {id:uid(),type:'note',style:'ink',kick:'2027 · One goal',text:`${fmtN(g.target)} *${g.unit}*.`,x:22,y:10,w:22,rot:2,z:2},
     {id:uid(),type:'note',style:'paper',kick:'Note to self',text:words[0],x:47,y:5,w:21,rot:-3,z:3},
-    {id:uid(),type:'art',art:a2,cap:annual?'Open water':(m===0?'Cape Town':'Somewhere new'),x:72,y:9,w:16,rot:5,z:4},
+    {id:uid(),type:'art',art:a2,cap:annual?'Big cities':(m===0?'New city':'Somewhere new'),x:72,y:9,w:16,rot:5,z:4},
     {id:uid(),type:'note',style:'sticky',kick:'',text:words[1],x:6,y:58,w:15,rot:4,z:5},
     {id:uid(),type:'art',art:a3,cap:'Find your people',x:27,y:50,w:14,rot:-4,z:6},
     {id:uid(),type:'note',style:'accent',kick:annual?'This year':'This month',text:th,x:48,y:56,w:20,rot:3,z:7},
@@ -1437,7 +1473,7 @@ function itemHTML(it){
 function renderBoard(){
   const annual=ui.boardScope==='annual';
   $('#bTop').innerHTML = annual
-    ? `<div><div class="micro">2027 · Annual board</div><div class="m-title"><h1 class="mt-anim">2027<span class="acc">.</span></h1></div><div class="theme" contenteditable="true" spellcheck="false" data-annual-theme>${esc(state.annualTheme||'The year of one goal')}</div></div>`
+    ? `<div><div class="micro">2027 · Annual board</div><div class="m-title"><h1 class="mt-anim">2027<span class="acc">.</span></h1></div><div class="theme" contenteditable="true" spellcheck="false" data-annual-theme>${esc(state.annualTheme||'Slow down. Mean it.')}</div></div>`
     : `<div>${monthHeadHTML(ui.month)}</div>`;
   $$('#bScope button').forEach(b=>b.classList.toggle('on',b.dataset.s===ui.boardScope));
   const items=boardItems();
@@ -1563,6 +1599,7 @@ function renderGoal(){
     <div class="readout"><b data-live="cur">${fmtN(g.current)}</b> / ${fmtN(g.target)} ${esc(g.unit)} · <span data-live="pct">${Math.round(p*100)}%</span></div>
     <div class="stepper"><button class="btn icon" data-step="-1" title="Decrease">−</button><input type="range" class="acc" min="${lo}" max="${hi}" value="${clamp(g.current,lo,hi)}" data-progrange style="width:130px"><input type="number" value="${g.current}" data-prognum><button class="btn icon" data-step="1" title="Increase">${ic('plus')}</button></div>`;
   renderStats();
+  $('#gPillars').innerHTML=(state.pillars||[]).map(p=>`<div class="pl ${p.star?'star':''}"><div class="pt">${p.star?'<span class="ring"></span>North star · ':''}${esc(p.title)}</div><div class="pg" contenteditable="true" spellcheck="false" data-pl="${p.id}" data-k="goal">${esc(p.goal)}</div><div class="ph2" contenteditable="true" spellcheck="false" data-pl="${p.id}" data-k="how">${esc(p.how)}</div>${p.src?`<div class="src">Research: ${esc(p.src)}</div>`:''}</div>`).join('');
 }
 function renderStats(){
   const g=state.goal, p=progress(), rem=Math.max(0,g.target-g.current);
@@ -1618,7 +1655,8 @@ gv.addEventListener('change',e=>{
 });
 gv.addEventListener('pointerdown',e=>{ if(e.target.matches('[data-progrange]')) beginEdit(); });
 gv.addEventListener('input',e=>{ if(e.target.matches('[data-progrange]')){ if(pendingSnap===null) beginEdit(); state.goal.current=+e.target.value; liveGoal(); const n=$('[data-prognum]'); if(n) n.value=state.goal.current; } });
-gv.addEventListener('focusout',e=>{ const t=e.target.closest('[data-goalname]'); if(t){ const v=t.textContent.trim(); if(v && v!==state.goal.name) mutate(()=>{ state.goal.name=v; },'Goal renamed'); else t.textContent=state.goal.name; } });
+gv.addEventListener('focusout',e=>{ const pe=e.target.closest('[data-pl]'); if(pe){ const p=state.pillars.find(x=>x.id===pe.dataset.pl), v=pe.textContent.trim(); if(p && v && v!==p[pe.dataset.k]) mutate(()=>{ p[pe.dataset.k]=v; },'Supporting goal saved',{render:false}); return; }
+  const t=e.target.closest('[data-goalname]'); if(t){ const v=t.textContent.trim(); if(v && v!==state.goal.name) mutate(()=>{ state.goal.name=v; },'Goal renamed'); else t.textContent=state.goal.name; } });
 gv.addEventListener('keydown',e=>{ if(e.target.closest('[data-goalname]') && e.key==='Enter'){ e.preventDefault(); e.target.blur(); } });
 function liveGoal(){ const p=progress(); $$('[data-live="bar"]').forEach(b=>b.style.width=p*100+'%'); $$('[data-live="pct"]').forEach(b=>b.textContent=Math.round(p*100)+'%'); $$('[data-live="cur"]').forEach(b=>b.textContent=fmtN(state.goal.current)); }
 
@@ -1630,14 +1668,14 @@ function openEventModal(id, pre={}){
   if(id){ src=evById(id); if(!src){ src=wkById(id); kind='weekly'; } if(!src) return; }
   if(pre.weekly){ kind='weekly'; }
   const d = kind==='weekly'
-    ? {title:src?.title||'', short:src?.short||'', cat:'weekly', wd:src?.wd??(pre.s!==undefined?wday(pre.s):0), goal:src?.goal??true, s:0, e:0, notes:''}
-    : {title:src?.title||'', cat:src?.cat||pre.cat||'event', s:src?.s??pre.s??0, e:src?.e??pre.e??pre.s??0, goal:src?.goal??false, notes:src?.notes||'', wd:wday(src?.s??pre.s??0), short:''};
+    ? {title:src?.title||'', short:src?.short||'', cat:'weekly', days:src?.days?[...src.days]:[pre.s!==undefined?wday(pre.s):0], goal:src?.goal??true, s:0, e:0, notes:''}
+    : {title:src?.title||'', cat:src?.cat||pre.cat||'event', s:src?.s??pre.s??0, e:src?.e??pre.e??pre.s??0, goal:src?.goal??false, notes:src?.notes||'', days:[wday(src?.s??pre.s??0)], short:''};
   const html=()=>`<h3>${id?'Edit':'New'} ${d.cat==='weekly'?'weekly plan':'event'}</h3><p class="lead">${d.cat==='weekly'?'Repeats every week of 2027 and tallies completions.':'Items linked to your goal light up in the accent color.'}</p>
    <div class="form">
     <label class="f"><span>Title</span><input id="fT" value="${esc(d.title)}" placeholder="${d.cat==='location'?'e.g. Lisbon':'e.g. Launch workshop'}" autofocus></label>
     <div class="f"><span>Category</span><div class="cats" id="fC">${Object.entries(CATS).map(([k,c])=>`<button type="button" data-c="${k}" class="${d.cat===k?'on':''}">${ic(c.icon)}${c.label}</button>`).join('')}</div></div>
     ${d.cat==='weekly' ? `
-      <div class="f"><span>Repeats on</span><div class="days7" id="fWd">${WDS.map((w,i)=>`<button type="button" data-wd="${i}" class="${d.wd===i?'on':''}">${w}</button>`).join('')}</div></div>
+      <div class="f"><span>Repeats on</span><div class="days7" id="fWd">${WDS.map((w,i)=>`<button type="button" data-wd="${i}" class="${d.days.includes(i)?'on':''}">${w}</button>`).join('')}</div></div>
       <label class="f"><span>Short label (calendar)</span><input id="fS" value="${esc(d.short)}" placeholder="e.g. YouTube"></label>`
     : `<div class="row2"><label class="f"><span>Start</span><input type="date" id="fS1" min="2027-01-01" max="2027-12-31" value="${toISO(d.s)}"></label><label class="f"><span>End</span><input type="date" id="fE1" min="2027-01-01" max="2027-12-31" value="${toISO(d.e)}"></label></div>`}
     <div class="toggle ${d.goal?'on':''}" id="fG"><div class="tl"><span class="ring"></span><div>Linked to goal<small>${esc(state.goal.name)} — light it up</small></div></div><span class="sw"></span></div>
@@ -1646,9 +1684,9 @@ function openEventModal(id, pre={}){
    <div class="mfoot">${id?`<button class="btn danger" id="fDel">${ic('trash')}Delete</button>`:''}<div class="r"><button class="btn ghost" id="fCancel">Cancel</button><button class="btn primary" id="fSave">${id?'Save':'Add'}</button></div></div>`;
   const sync=()=>{ const t=$('#fT'); if(t) d.title=t.value; const s=$('#fS1'),e=$('#fE1'); if(s){ const v=fromISO(s.value); if(v!==null) d.s=v; } if(e){ const v=fromISO(e.value); if(v!==null) d.e=v; } const sh=$('#fS'); if(sh) d.short=sh.value; const n=$('#fN'); if(n) d.notes=n.value; };
   const mount=el=>{
-    el.querySelector('#fC').onclick=e=>{ const b=e.target.closest('[data-c]'); if(!b) return; sync(); const was=d.cat; d.cat=b.dataset.c; if(d.cat==='weekly'&&was!=='weekly'){ d.wd=wday(d.s); if(d.goal===false) d.goal=true; } if(d.cat!=='weekly'&&was==='weekly'){ d.e=d.s; } el.innerHTML=html(); mount(el); };
+    el.querySelector('#fC').onclick=e=>{ const b=e.target.closest('[data-c]'); if(!b) return; sync(); const was=d.cat; d.cat=b.dataset.c; if(d.cat==='weekly'&&was!=='weekly'){ d.days=[wday(d.s)]; if(d.goal===false) d.goal=true; } if(d.cat!=='weekly'&&was==='weekly'){ d.e=d.s; } el.innerHTML=html(); mount(el); };
     el.querySelector('#fG').onclick=()=>{ d.goal=!d.goal; el.querySelector('#fG').classList.toggle('on',d.goal); };
-    const wdEl=el.querySelector('#fWd'); if(wdEl) wdEl.onclick=e=>{ const b=e.target.closest('[data-wd]'); if(!b) return; d.wd=+b.dataset.wd; $$('#fWd button').forEach(x=>x.classList.toggle('on',+x.dataset.wd===d.wd)); };
+    const wdEl=el.querySelector('#fWd'); if(wdEl) wdEl.onclick=e=>{ const b=e.target.closest('[data-wd]'); if(!b) return; const k=+b.dataset.wd; if(d.days.includes(k)){ if(d.days.length>1) d.days=d.days.filter(x=>x!==k); } else d.days=[...d.days,k].sort(); $$('#fWd button').forEach(x=>x.classList.toggle('on',d.days.includes(+x.dataset.wd))); };
     const s1=el.querySelector('#fS1'); if(s1) s1.onchange=()=>{ sync(); if(d.e<d.s){ d.e=d.s; el.querySelector('#fE1').value=toISO(d.e); } };
     el.querySelector('#fCancel').onclick=closeModal;
     el.querySelector('#fSave').onclick=save1;
@@ -1664,13 +1702,13 @@ function openEventModal(id, pre={}){
       const keepWeekly = id && kind==='weekly' && d.cat==='weekly';
       if(id && !keepWeekly) state.weekly=state.weekly.filter(x=>x.id!==id);
       if(d.cat==='weekly'){
-        if(keepWeekly){ Object.assign(src,{title:d.title.trim(),short:d.short.trim()||d.title.trim(),wd:d.wd,goal:d.goal}); }
-        else state.weekly.push({id:id||uid(),title:d.title.trim(),short:d.short.trim()||d.title.trim(),wd:d.wd,goal:d.goal,done:{}});
+        if(keepWeekly){ Object.assign(src,{title:d.title.trim(),short:d.short.trim()||d.title.trim(),days:[...d.days].sort(),goal:d.goal}); }
+        else state.weekly.push({id:id||uid(),title:d.title.trim(),short:d.short.trim()||d.title.trim(),days:[...d.days].sort(),goal:d.goal,done:{}});
       } else {
         const ev={id:id||uid(),title:d.title.trim(),cat:d.cat,s:d.s,e:d.e,goal:d.goal,notes:d.notes};
         state.events.push(ev);
       }
-    }, d.cat==='weekly' ? `${id?'Saved':'Added'} weekly · <b>${WDS[d.wd]} · ${esc(d.title)}</b>` : `${id?'Saved':'Added'} “${esc(d.title)}” &nbsp;<b>${fmtD(d.s)}${d.e!==d.s?' → '+fmtD(d.e):''}</b>`);
+    }, d.cat==='weekly' ? `${id?'Saved':'Added'} weekly · <b>${dayLbl(d)} · ${esc(d.title)}</b>` : `${id?'Saved':'Added'} “${esc(d.title)}” &nbsp;<b>${fmtD(d.s)}${d.e!==d.s?' → '+fmtD(d.e):''}</b>`);
   }
   openModal(html(), mount);
 }
@@ -1750,13 +1788,13 @@ function openPhotoModal(){
 /* ---- Plan with AI ---- */
 function openAIModal(){
   const g=state.goal;
-  const cfg={name:g.name,current:g.current,target:g.target,unit:g.unit,hours:6,days:[1,4],focus:'YouTube, email newsletter, live workshops',sprint:10,tab:'auto'};
+  const cfg={name:g.name,current:g.current,target:g.target,unit:g.unit,hours:6,days:[1,4],focus:'coffee chats, applications, skill courses',sprint:10,tab:'auto'};
   const SPRINTS=['Foundation sprint','Content engine','Partner push','Onboarding polish','Referral sprint','Proof & stories','Challenge sprint','Batch & rest','Relaunch sprint','Masterclass sprint','Offer sprint','Reflect & reset'];
   const plan=()=>{
     const ch=cfg.focus.split(',').map(s=>s.trim()).filter(Boolean);
-    const tmpl=[...ch.map(c=>/youtube|video/i.test(c)?['Publish a YouTube video','YouTube']:/email|newsletter/i.test(c)?['Send the weekly newsletter','Newsletter']:/workshop|live/i.test(c)?['Prep the next live session','Live prep']:[`Ship one ${c} piece`,c]),['Reach out to 5 prospects','Outreach'],['Review metrics & adjust','Review']];
+    const tmpl=[...ch.map(c=>/coffee|chat|network/i.test(c)?['Reach out to one new contact','Coffee chat']:/appl/i.test(c)?['Send one tailored application','Apply']:/skill|course|cert|study/i.test(c)?['Skill study session','Study']:/youtube|video/i.test(c)?['Publish a YouTube video','YouTube']:[`Make progress on ${c}`,c]),['Ask one contact for a referral','Referral ask'],['Review the week & adjust','Review']];
     const n=clamp(Math.round(cfg.hours/3),1,4), days=cfg.days.length?cfg.days:[1];
-    const weekly=Array.from({length:Math.min(n,tmpl.length)},(_,k)=>({title:tmpl[k][0],short:tmpl[k][1],wd:days[k%days.length]}));
+    const weekly=Array.from({length:Math.min(n,tmpl.length)},(_,k)=>({title:tmpl[k][0],short:tmpl[k][1],days:[days[k%days.length]]}));
     const span=cfg.target-state.goal.start;
     const months=MNAMES.map((mn,m)=>{ const tgt=Math.round(state.goal.start+span*(m+1)/12), gain=Math.round(span/12);
       return {strategy:`${SPRINTS[m]}: focus on ${ch[m%Math.max(1,ch.length)]||'your best channel'}. Reach ${fmtN(tgt)} ${cfg.unit} (+${fmtN(gain)} this month).`, actions:[`Plan the ${SPRINTS[m].toLowerCase()} in week 1`,`Ship ${Math.max(2,Math.round(cfg.hours/2))} ${ch[m%Math.max(1,ch.length)]||'content'} pieces`,`Review results & note what worked`]}; });
@@ -1790,7 +1828,7 @@ Keep it realistic for my availability. Format as clean lists I can paste into my
     <label class="f"><span>Channels & levers (comma separated)</span><input data-k="focus" value="${esc(cfg.focus)}"></label>
     ${cfg.tab==='prompt'
       ? `<textarea class="prompt-out" id="aiOut" readonly>${esc(prompt())}</textarea>`
-      : (()=>{ const p=plan(); return `<div class="preview-list">${p.weekly.map(w=>`<div><b>Weekly</b>${WDS[w.wd]} · ${esc(w.title)}</div>`).join('')}${p.sprints.slice(0,12).map(s=>`<div><b>Sprint</b><span class="acc">${esc(s.title)}</span>&nbsp;· ${fmtD(s.s)} – ${fmtD(s.e)}</div>`).join('')}<div><b>Monthly</b>12 strategy notes + 36 next actions</div></div>`; })()}
+      : (()=>{ const p=plan(); return `<div class="preview-list">${p.weekly.map(w=>`<div><b>Weekly</b>${dayLbl(w)} · ${esc(w.title)}</div>`).join('')}${p.sprints.slice(0,12).map(s=>`<div><b>Sprint</b><span class="acc">${esc(s.title)}</span>&nbsp;· ${fmtD(s.s)} – ${fmtD(s.e)}</div>`).join('')}<div><b>Monthly</b>12 strategy notes + 36 next actions</div></div>`; })()}
    </div>
    <div class="mfoot"><button class="btn ghost" id="aiX">Close</button><div class="r">${cfg.tab==='prompt'?`<button class="btn primary" id="aiCopy">${ic('copy')}Copy prompt</button>`:`<button class="btn primary" id="aiApply">${ic('spark')}Apply to planner</button>`}</div></div>`;
   const mount=el=>{
@@ -1841,9 +1879,9 @@ fMenu.addEventListener('click',e=>{
   const f=e.target.closest('[data-f]'); if(f){ ui.filter=f.dataset.f; saveUI(); fMenu.classList.remove('open'); renderAll(); return; }
   const a=e.target.closest('[data-act]'); if(!a) return; fMenu.classList.remove('open');
   if(a.dataset.act==='reset'){
-    openModal(`<h3>Reset demo data?</h3><p class="lead">Replaces your goal, events, weekly plans, notes and vision boards with the original sample year. You can undo this right after.</p><div class="mfoot"><div class="r"><button class="btn ghost" id="rX">Cancel</button><button class="btn primary" id="rOk">${ic('reset')}Reset</button></div></div>`, el=>{
+    openModal(`<h3>Reset to starter plan?</h3><p class="lead">Replaces your goal, events, weekly plans, notes, supporting goals and vision boards with the original starter plan. You can undo this right after.</p><div class="mfoot"><div class="r"><button class="btn ghost" id="rX">Cancel</button><button class="btn primary" id="rOk">${ic('reset')}Reset</button></div></div>`, el=>{
       el.querySelector('#rX').onclick=closeModal;
-      el.querySelector('#rOk').onclick=()=>{ closeModal(); mutate(()=>{ state=seedState(); selItem=null; ui.openWeekly=null; hikerAnim.p=0; }, 'Demo data restored'); };
+      el.querySelector('#rOk').onclick=()=>{ closeModal(); mutate(()=>{ state=seedState(); selItem=null; ui.openWeekly=null; hikerAnim.p=0; }, 'Starter plan restored'); };
     });
   }
   if(a.dataset.act==='export'){ const txt=JSON.stringify(state); navigator.clipboard.writeText(txt).then(()=>toast('Backup JSON copied to clipboard',false)).catch(()=>{ openModal(`<h3>Backup</h3><p class="lead">Copy this JSON and keep it somewhere safe.</p><textarea class="prompt-out" readonly>${esc(txt)}</textarea><div class="mfoot"><div class="r"><button class="btn primary" id="bkX">Done</button></div></div>`, el=>{ el.querySelector('#bkX').onclick=closeModal; el.querySelector('textarea').select(); }); }); }
