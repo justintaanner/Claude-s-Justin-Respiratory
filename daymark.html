@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daymark — 2027</title>
+<meta name="claude:search" content="Daymark is a dark, editorial one-goal life planner for 2027 with a 365-day year-at-a-glance timeline, animated monthly calendar, collage vision board and goal dashboard. You drag and resize events across the year, check off weekly habits, update goal progress and watch a line-drawn hiker climb a contour mountain. Monochrome wireframe art with a single chartreuse accent; similar to a wall planner, habit tracker and vision board app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -1108,7 +1109,7 @@ function renderFilterMenu(){
   $('#filterLbl').textContent=FILTERS.find(f=>f[0]===ui.filter)[1];
   $('#filterBtn').classList.toggle('on', ui.filter==='goal');
   $('#filterMenu').innerHTML=FILTERS.map(([k,l])=>`<button data-f="${k}" class="${ui.filter===k?'sel':''} ${k==='goal'?'goal':''}">${k==='all'?ic('grid'):k==='goal'?'<span class="ring" style="width:11px;height:11px"></span>':catIcon(k)}${l}</button>`).join('')
-   + `<hr><button data-act="export">${ic('copy')}Export backup (.json)</button><button data-act="reset">${ic('reset')}Reset demo data</button>`;
+   + `<hr><button data-act="export">${ic('copy')}Copy backup (JSON)</button><button data-act="reset">${ic('reset')}Reset demo data</button>`;
 }
 
 /* =====================================================================
@@ -1845,7 +1846,7 @@ fMenu.addEventListener('click',e=>{
       el.querySelector('#rOk').onclick=()=>{ closeModal(); mutate(()=>{ state=seedState(); selItem=null; ui.openWeekly=null; hikerAnim.p=0; }, 'Demo data restored'); };
     });
   }
-  if(a.dataset.act==='export'){ const b=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const u=URL.createObjectURL(b); const l=Object.assign(document.createElement('a'),{href:u,download:'daymark-2027.json'}); l.click(); setTimeout(()=>URL.revokeObjectURL(u),2000); toast('Backup downloaded',false); }
+  if(a.dataset.act==='export'){ const txt=JSON.stringify(state); navigator.clipboard.writeText(txt).then(()=>toast('Backup JSON copied to clipboard',false)).catch(()=>{ openModal(`<h3>Backup</h3><p class="lead">Copy this JSON and keep it somewhere safe.</p><textarea class="prompt-out" readonly>${esc(txt)}</textarea><div class="mfoot"><div class="r"><button class="btn primary" id="bkX">Done</button></div></div>`, el=>{ el.querySelector('#bkX').onclick=closeModal; el.querySelector('textarea').select(); }); }); }
 });
 $('#aiBtn').onclick=openAIModal;
 // delegated global actions
