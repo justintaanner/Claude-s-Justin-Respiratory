@@ -816,6 +816,22 @@ function useImage(img) {
   stopCam(); src = img; box = shown = tag = null; scanId++; zoom = 1; zc = {x: .5, y: .5}; anim = null;
   setState('idle'); scan();
 }
+// Safari often starts the camera at 1080p even when asked for more; step down from the
+// largest sizes until one sticks, so each photo has as many real pixels as possible
+async function biggest(t) {
+  const caps = t.getCapabilities?.() || {}, cur = t.getSettings?.() || {};
+  const have = (cur.width || 0) * (cur.height || 0);
+  for (const [w, h] of [[4032, 3024], [3840, 2160], [3264, 2448], [2592, 1944], [2560, 1440], [1920, 1080]]) {
+    if (w * h <= have) break;
+    if (caps.width?.max && caps.width.max < w) continue;
+    try {
+      await t.applyConstraints({width: {exact: w}, height: {exact: h}});
+      const s = t.getSettings?.() || {};
+      if ((s.width || 0) * (s.height || 0) >= w * h * .9) return;
+    } catch (e) {}
+  }
+  try { if (have) await t.applyConstraints({width: {ideal: cur.width}, height: {ideal: cur.height}}); } catch (e) {}
+}
 async function startCam() {
   try {   // the level line needs motion access; iPhone asks for it on a tap
     if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) DeviceMotionEvent.requestPermission().catch(() => {});
@@ -834,6 +850,7 @@ async function startCam() {
       }
     } catch (e) {}
     vtrack = stream.getVideoTracks()[0];
+    await biggest(vtrack);
     const caps = vtrack.getCapabilities?.() || {}, label = vtrack.label || '';
     const wide = /triple|dual wide|ultra ?wide/i.test(label);
     lens = caps.zoom && caps.zoom.max > caps.zoom.min
@@ -841,7 +858,8 @@ async function startCam() {
       : {hw: false, base: wide ? .5 : 1, min: 1, max: 1, label};
     hwZoom = lens.min;
     if (lens.hw) applyHw(lens.min);
-    $('hud').textContent = (label || 'Camera') + (lens.hw ? ' · lens zoom on' : ' · digital zoom');
+    const st = vtrack.getSettings?.() || {};
+    $('hud').textContent = (label || 'Camera') + (st.width ? ` · ${Math.max(st.width, st.height)}×${Math.min(st.width, st.height)}` : '') + (lens.hw ? ' · lens zoom on' : ' · digital zoom');
     setTimeout(() => { if ($('hud').textContent.includes('zoom')) $('hud').textContent = ''; }, 4000);
     const v = document.createElement('video');
     v.playsInline = true; v.muted = true; v.srcObject = stream; await v.play();
@@ -889,13 +907,100 @@ $('act').addEventListener('click', () => {
 });
 
 /* ---------- shutter and review ---------- */
-$('shut').addEventListener('click', () => {
-  if (!src) return;
+// ---------- several video frames, lined up and averaged: far less grain than one frame ----------
+const nextFrame = v => new Promise(res => {
+  if (v.requestVideoFrameCallback) { const t = setTimeout(res, 80); v.requestVideoFrameCallback(() => { clearTimeout(t); res(); }); }
+  else setTimeout(res, 34);
+});
+async function stackShot(r, n = 6) {
+  const [sw, sh] = dims();
+  // the area to grab, with a margin so frames that drifted a little still cover the shot
+  const x = Math.max(0, r.x * sw), y = Math.max(0, r.y * sh), w = Math.min(sw - x, r.w * sw), h = Math.min(sh - y, r.h * sh);
+  const m = Math.round(Math.min(w, h) * .04);
+  const gx = Math.max(0, Math.round(x) - m), gy = Math.max(0, Math.round(y) - m);
+  const gw = Math.min(sw - gx, Math.round(w) + 2 * m), gh = Math.min(sh - gy, Math.round(h) + 2 * m);
+  const c = document.createElement('canvas'); c.width = gw; c.height = gh;
+  const g = c.getContext('2d', {willReadFrequently: true});
+  const SW = 192, SH = Math.max(8, Math.round(SW * gh / gw)), sc = document.createElement('canvas'); sc.width = SW; sc.height = SH;
+  const sg = sc.getContext('2d', {willReadFrequently: true});
+  const frames = [];
+  for (let i = 0; i < n; i++) {
+    if (i) await nextFrame(src);
+    g.drawImage(src, gx, gy, gw, gh, 0, 0, gw, gh);
+    sg.drawImage(c, 0, 0, SW, SH);
+    const sd = sg.getImageData(0, 0, SW, SH).data, Ls = new Float32Array(SW * SH);
+    for (let k = 0; k < Ls.length; k++) Ls[k] = .299*sd[k*4] + .587*sd[k*4+1] + .114*sd[k*4+2];
+    // sharpness: how much fine detail there is (motion blur wipes it out)
+    let sharp = 0;
+    for (let yy = 1; yy < SH - 1; yy++) for (let xx = 1; xx < SW - 1; xx++) {
+      const k = yy * SW + xx, lap = 4 * Ls[k] - Ls[k-1] - Ls[k+1] - Ls[k-SW] - Ls[k+SW]; sharp += lap * lap;
+    }
+    frames.push({px: g.getImageData(0, 0, gw, gh).data, Ls, sharp});
+  }
+  hint('Developing…', 'y'); await new Promise(r => requestAnimationFrame(() => setTimeout(r)));   // let the message show
+  // the sharpest frame is the reference; very blurry frames are left out
+  frames.sort((a, b) => b.sharp - a.sharp);
+  const ref = frames[0], use = frames.filter(f => f.sharp > ref.sharp * .55);
+  // how far each frame moved against the reference (small search on the preview, then scaled up)
+  const R = 6, k2 = gw / SW;
+  for (const f of use) {
+    if (f === ref) { f.dx = f.dy = 0; continue; }
+    let best = Infinity, bx = 0, by = 0;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      let s2 = 0, cnt = 0;
+      for (let yy = R; yy < SH - R; yy += 2) for (let xx = R; xx < SW - R; xx += 2) { s2 += Math.abs(ref.Ls[yy*SW + xx] - f.Ls[(yy+dy)*SW + xx+dx]); cnt++; }
+      if (s2 / cnt < best) { best = s2 / cnt; bx = dx; by = dy; }
+    }
+    f.dx = Math.round(bx * k2); f.dy = Math.round(by * k2);
+  }
+  // average each pixel with the matching pixels of the other frames. Where something moved,
+  // a frame differs from the reference by far more than the grain does: those pixels are skipped,
+  // so nothing ghosts. The grain level is measured from the reference itself.
+  const rp = ref.px, N = gw * gh, RL = new Float32Array(N), RB = new Float32Array(N);
+  for (let k = 0; k < N; k++) RL[k] = .299*rp[k*4] + .587*rp[k*4+1] + .114*rp[k*4+2];
+  for (let yy = 0; yy < gh; yy++) for (let xx = 0; xx < gw; xx++) {
+    let sum = 0, cnt = 0;
+    for (let v2 = Math.max(0, yy-1); v2 <= Math.min(gh-1, yy+1); v2++) for (let u2 = Math.max(0, xx-1); u2 <= Math.min(gw-1, xx+1); u2++) { sum += RL[v2*gw + u2]; cnt++; }
+    RB[yy*gw + xx] = sum / cnt;
+  }
+  const res2 = []; for (let k = 0; k < N; k += 97) res2.push(Math.abs(RL[k] - RB[k]));
+  res2.sort((a, b) => a - b);
+  const sigma = 1.4826 * res2[res2.length >> 1] * 1.15;            // robust grain estimate
+  const T = Math.max(18, 3 * sigma);
+  const out = g.createImageData(gw, gh), o = out.data;
+  for (let yy = 0; yy < gh; yy++) for (let xx = 0; xx < gw; xx++) {
+    const k = yy * gw + xx, i = k * 4, base = RB[k];
+    let sr = rp[i], sg2 = rp[i+1], sb = rp[i+2], cnt = 1;
+    for (const f of use) {
+      if (f === ref) continue;
+      const fx = xx + f.dx, fy = yy + f.dy;
+      if (fx < 0 || fy < 0 || fx >= gw || fy >= gh) continue;
+      const j = (fy * gw + fx) * 4, fr = f.px[j], fg = f.px[j+1], fb = f.px[j+2];
+      if (Math.abs(.299*fr + .587*fg + .114*fb - base) > T) continue;
+      sr += fr; sg2 += fg; sb += fb; cnt++;
+    }
+    o[i] = sr / cnt; o[i+1] = sg2 / cnt; o[i+2] = sb / cnt; o[i+3] = 255;
+  }
+  g.putImageData(out, 0, 0);
+  // trim the margin back off
+  const res = document.createElement('canvas'); res.width = Math.round(w); res.height = Math.round(h);
+  res.getContext('2d').drawImage(c, Math.round(x) - gx, Math.round(y) - gy, res.width, res.height, 0, 0, res.width, res.height);
+  return {canvas: res, used: use.length};
+}
+let shooting = false;
+$('shut').addEventListener('click', async () => {
+  if (!src || shooting) return;
   const [sw, sh] = dims(); if (!sw) return;
   const r = box && ['sizing', 'locked', 'centering'].includes(state) ? box : view();
   const x = Math.max(0, r.x * sw), y = Math.max(0, r.y * sh), w = Math.min(sw - x, r.w * sw), h = Math.min(sh - y, r.h * sh);
-  const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h);
-  c.getContext('2d').drawImage(src, x, y, w, h, 0, 0, c.width, c.height);
+  let c;
+  if (live) {
+    shooting = true; const was = $('hint').textContent; hint('Hold still…', 'y');
+    try { c = (await stackShot(r)).canvas; } finally { shooting = false; hint(was, 'g'); }
+  } else {
+    c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h);
+    c.getContext('2d').drawImage(src, x, y, w, h, 0, 0, c.width, c.height);
+  }
   const fl = $('flash'); fl.style.transition = 'none'; fl.style.opacity = .8;
   requestAnimationFrame(() => { fl.style.transition = ''; fl.style.opacity = 0; });
   const zShown = shownZoom() * (view().w / r.w);
