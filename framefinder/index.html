@@ -1619,11 +1619,11 @@ function frameIt(img, kind, info) {
 // the photo's own details when it has them (a photo from the camera); for a shot from the live view,
 // what's known: this phone (set to the 17 Pro for now), the focal length and the lens's aperture
 function shotInfo() {
-  const z = lastShot.zoom, x = lastShot.exif, crop = lastShot.crop || 1, specs = [];
+  const z = lastShot.zoom, x = lastShot.exif, specs = [];
   const fnum = f => 'f/' + (Math.round(f * 10) / 10).toFixed(1).replace(/\.0$/, '');
   if (x) {
     const mm = x.mm35 || (x.focal ? x.focal * 6.8 : 0);       // 6.8: roughly the main camera's crop factor
-    if (mm) specs.push(Math.round(mm * crop) + 'mm');
+    if (mm) specs.push(Math.round(mm) + 'mm');      // the lens as the photo was taken, not the crop
     if (x.fnum) specs.push(fnum(x.fnum));
     if (x.shutter) specs.push(x.shutter >= .5 ? (Math.round(x.shutter * 10) / 10) + 's' : '1/' + Math.round(1 / x.shutter) + 's');
     if (x.iso) specs.push('ISO' + x.iso);
