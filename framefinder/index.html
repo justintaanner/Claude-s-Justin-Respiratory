@@ -2,107 +2,186 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Frame finder</title>
-<meta name="claude:search" content="A camera tool that looks at a scene, finds the best-composed part of it and boxes it in yellow, then tells you which way to move the phone and how far to zoom. Works like a composition coach or smart crop viewfinder: take or upload a photo, see the suggested frame, and save the cropped shot as a polaroid-style print.">
+<meta name="claude:search" content="A camera app that scans the scene, suggests the best-composed frame as a yellow box you can resize, then coaches you to move the phone until the frame is centred and zooms in to it automatically. Finds faces, people and pets so they are framed well. Works like a composition coach or smart viewfinder; you can also try it on a photo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0b0b0b;--panel:#161616;--ink:#f4f1ea;--mute:#9a968e;--acc:#ffd60a;--ok:#5ee08a}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-main{max-width:560px;margin:0 auto;padding:12px 16px 32px}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 12px}
-h1{font:400 34px/1.05 "Instrument Serif",Georgia,serif;margin:0}
-.tag{font-size:13px;color:var(--mute)}
-#wrap{position:relative;background:#000;border-radius:18px;overflow:hidden;aspect-ratio:3/4}
+:root{color-scheme:dark;--ink:#f4f1ea;--mute:#8d8a84;--acc:#ffd60a;--ok:#4cd964;--chip:#1c1c1e}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#000;color:var(--ink);font:15px/1.4 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:520px;margin:0 auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 12px}
+.top button{background:none;border:0;min-height:44px;padding:0 8px;display:flex;align-items:center;gap:6px;font-weight:500}
+.top .src{display:flex;gap:4px}
+.top .src button{color:var(--mute)}
+.top .src button[aria-pressed=true]{color:var(--ink)}
+#wrap{position:relative;margin:0 auto;aspect-ratio:3/4;width:min(100%,calc(66vh * .75));background:#111;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 #stage{display:block;width:100%;height:100%}
-#hud{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;color:#fff;background:rgba(0,0,0,.55);padding:4px 12px;border-radius:999px}
+#hud{position:absolute;top:10px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;background:rgba(0,0,0,.6);padding:4px 12px;border-radius:999px}
 #hud:empty{display:none}
-#tip{margin:14px 0 4px;text-align:center;color:var(--acc);font-weight:600;font-size:17px;min-height:26px}
-#tip.ok{color:var(--ok)}
-#sub{text-align:center;color:var(--mute);font-size:14px;min-height:22px}
-.row{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:14px 0}
-.chip{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid #2a2a2a;border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}
-.chip[aria-pressed=true]{background:#3a3200;border-color:var(--acc);color:var(--acc)}
-.chip:focus-visible,#shut:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-top:6px}
-.bar>:first-child{justify-self:start}.bar>:last-child{justify-self:end}
-#shut{width:76px;height:76px;border-radius:50%;border:4px solid #fff;background:transparent;padding:5px;cursor:pointer}
-#shut span{display:block;width:100%;height:100%;border-radius:50%;background:#fff}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
+#hint{text-align:center;font-size:13px;min-height:19px;margin:10px 16px 0;color:var(--mute)}
+#hint.y{color:var(--acc)}#hint.g{color:var(--ok)}
+.zooms{display:flex;justify-content:center;gap:8px;margin:10px 0 4px}
+.zooms button{width:44px;height:44px;border-radius:50%;background:var(--chip);border:0;color:#cfcac2;font-size:12px;font-weight:600}
+.zooms button[aria-pressed=true]{color:var(--acc);background:#2c2700}
+.bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:10px 32px 18px}
+#thumb{justify-self:start;width:46px;height:46px;border-radius:10px;background:#222 center/cover no-repeat;border:1px solid #333}
+#shut{width:74px;height:74px;border-radius:50%;border:4px solid #fff;background:none;padding:4px}
+#shut span{display:block;width:100%;height:100%;border-radius:50%;background:#fff;transition:transform .1s}
 #shut:active span{transform:scale(.9)}
+#act{justify-self:end;position:relative;width:54px;height:54px;border-radius:50%;border:0;background:#2c2700;color:var(--acc);display:grid;place-items:center}
+#act.plain{background:var(--chip);color:#fff}
+#act svg{width:24px;height:24px}
+#act .ring{position:absolute;inset:-7px;width:68px;height:68px;display:none;animation:spin .9s linear infinite}
+#act.scan .ring{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
 #file{display:none}
-#out{display:none;margin:26px auto 0;max-width:340px;background:#f6f3ec;color:#1b1b1b;padding:14px 14px 18px;border-radius:4px;transform:rotate(-2deg);box-shadow:0 18px 40px #0009}
-#out img{display:block;width:100%}
-#out p{margin:10px 2px 0;font:500 16px Inter,sans-serif}
-#out small{display:block;margin:4px 2px 0;color:#6b675f;font-size:13px}
-.note{color:var(--mute);font-size:13px;text-align:center;margin-top:22px}
-@media(prefers-reduced-motion:reduce){#shut:active span{transform:none}}
+#review{position:fixed;inset:0;z-index:5;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px}
+#review.on{display:flex}
+#review img{display:block;max-width:100%;max-height:68vh;border:6px solid #f6f3ec;border-radius:2px;box-shadow:0 18px 40px #000}
+#review .row{display:flex;gap:12px}
+#review .row button{min-height:44px;padding:0 26px;border-radius:999px;border:0;background:var(--chip);font-weight:600}
+#review .row #save{background:var(--acc);color:#111}
+#rmsg{color:var(--mute);font-size:13px;min-height:18px;margin:0;text-align:center}
+.note{color:var(--mute);font-size:12px;text-align:center;margin:6px 24px 24px}
+@media(prefers-reduced-motion:reduce){#act .ring{animation-duration:3s}#flash{transition:none}}
 </style>
 </head>
 <body>
 <main>
-  <header>
-    <h1>Frame finder</h1>
-    <span class="tag" id="mode">Demo scene</span>
-  </header>
+  <div class="top">
+    <button type="button" id="asp" aria-label="Frame shape">3:4 <svg width="10" height="6" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+    <div class="src">
+      <button type="button" id="cam" aria-pressed="false">Camera</button>
+      <button type="button" id="pick" aria-pressed="false">Photo</button>
+    </div>
+  </div>
 
-  <div id="wrap"><canvas id="stage"></canvas><div id="hud"></div></div>
+  <div id="wrap">
+    <canvas id="stage"></canvas>
+    <div id="hud"></div>
+    <div id="flash"></div>
+  </div>
 
-  <div id="tip">Finding the shot…</div>
-  <div id="sub"></div>
-
-  <div class="row" id="aspects"></div>
+  <p id="hint">Tap ✦ to scan a new scene</p>
+  <div class="zooms" id="zooms"></div>
 
   <div class="bar">
-    <button class="chip" id="cam" type="button">Live camera</button>
-    <button id="shut" type="button" aria-label="Save the framed shot"><span></span></button>
-    <button class="chip" id="pick" type="button">Take or pick photo</button>
+    <button type="button" id="thumb" aria-label="Last photo"></button>
+    <button type="button" id="shut" aria-label="Take photo"><span></span></button>
+    <button type="button" id="act" aria-label="Scan the scene"></button>
   </div>
-  <input type="file" id="file" accept="image/*" capture="environment">
+  <input type="file" id="file" accept="image/*">
 
-  <figure id="out">
-    <img id="shot" alt="The cropped shot">
-    <p>What Frame finder sees</p>
-    <small>Long-press the picture to save it.</small>
-  </figure>
-
-  <p class="note">The scene shown first is drawn by the page as a demo. Face and people detection runs on your phone with Google’s MediaPipe; your photos and camera never leave your device.</p>
+  <p class="note">The first scene is a drawn demo. Tap Camera to use your phone. Everything runs on your device.</p>
 </main>
+
+<div id="review" role="dialog" aria-label="Your photo">
+  <img id="shot" alt="Your framed photo">
+  <p id="rmsg"></p>
+  <div class="row">
+    <button type="button" id="del">Delete</button>
+    <button type="button" id="save">Save</button>
+  </div>
+</div>
 
 <script>
 {
 const $ = id => document.getElementById(id);
 const cv = $('stage'), ctx = cv.getContext('2d');
 const an = document.createElement('canvas'), actx = an.getContext('2d', {willReadFrequently: true});
-const ASPECTS = [['3:4', 3/4], ['4:5', 4/5], ['1:1', 1], ['9:16', 9/16], ['4:3', 4/3]];
-let aspect = 3/4, src = null, live = false, stream = null;
-let box = null;      // smoothed target crop, normalised 0..1 in source space
-let target = null;   // where the search wants the frame (box eases toward it)
-let lastAn = 0, lastT = 0, lastTip = 0;
 const tk = document.createElement('canvas'), tctx = tk.getContext('2d', {willReadFrequently: true});
-let prevL = null;
-/* people detection (MediaPipe, runs on the device) */
+const ASPECTS = [['3:4', 3/4], ['4:5', 4/5], ['1:1', 1], ['9:16', 9/16], ['4:3', 4/3]];
+const ZOOMS = [1, 2, 4];
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0';
-let faceDet = null, objDet = null, dets = [];
+const ICON = {
+  scan: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 2l1.8 5.2L17 9l-5.2 1.8L10 16l-1.8-5.2L3 9l5.2-1.8z"/><path d="M18 13l.9 2.6 2.6.9-2.6.9L18 20l-.9-2.6-2.6-.9 2.6-.9z"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  again: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>',
+  ring: '<svg class="ring" viewBox="0 0 68 68"><circle cx="34" cy="34" r="31" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="70 200"/></svg>'
+};
 
-/* ---------- aspect chips ---------- */
-$('aspects').innerHTML = ASPECTS.map(([n], i) =>
-  `<button class="chip" type="button" data-i="${i}" aria-pressed="${i === 0}">${n}</button>`).join('');
-$('aspects').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  aspect = ASPECTS[b.dataset.i][1];
-  for (const c of $('aspects').children) c.setAttribute('aria-pressed', c === b);
-  box = target = null; if (!live) analyze();
+let ai = 0, aspect = 3/4;
+let src = null, live = false, stream = null;
+let state = 'idle';          // idle | scanning | sizing | locked | centering | framing | framed | unframing
+let box = null, shown = null; // suggested frame (source-normalised) and its eased on-screen copy
+let zoom = 1, zc = {x: .5, y: .5}, anim = null;
+let faceDet = null, objDet = null, dets = [], prevL = null;
+let lastT = 0, touchedAt = 0, centeredAt = 0, roll = null, drag = null, scanAt = 0;
+let lastShot = null;
+
+const dims = () => [src.videoWidth || src.naturalWidth || src.width, src.videoHeight || src.naturalHeight || src.height];
+
+/* ---------- view: what part of the source the viewfinder shows ---------- */
+function baseView() {                       // zoom 1, cover-fit to the frame shape
+  const [sw, sh] = dims(), sa = sw / sh;
+  return sa > aspect ? {w: aspect / sa, h: 1} : {w: 1, h: sa / aspect};
+}
+function view() {
+  const b = baseView(), w = b.w / zoom, h = b.h / zoom;
+  const x = Math.min(1 - w, Math.max(0, zc.x - w/2)), y = Math.min(1 - h, Math.max(0, zc.y - h/2));
+  return {x, y, w, h};
+}
+const toScreen = (b, v) => ({x: (b.x - v.x) / v.w * cv.width, y: (b.y - v.y) / v.h * cv.height, w: b.w / v.w * cv.width, h: b.h / v.h * cv.height});
+
+/* ---------- UI state ---------- */
+function hint(text, tone = '') { const h = $('hint'); if (h.textContent !== text) h.textContent = text; h.className = tone; }
+function setState(s) {
+  state = s;
+  const a = $('act');
+  a.className = s === 'idle' || s === 'scanning' ? (s === 'scanning' ? 'scan' : '') : (s === 'framed' ? '' : 'plain');
+  a.innerHTML = (s === 'idle' || s === 'scanning' ? ICON.scan : s === 'framed' || s === 'framing' ? ICON.again : ICON.close) + ICON.ring;
+  a.setAttribute('aria-label', s === 'idle' ? 'Scan the scene' : s === 'framed' ? 'Start again' : 'Cancel');
+  if (s === 'idle') hint('Tap ✦ to scan a new scene');
+  if (s === 'scanning') hint('Scanning the scene…');
+  if (s === 'sizing') hint('Size the frame. It locks when you let go.', 'y');
+  if (s === 'framing') hint('Framing your shot…', 'g');
+  if (s === 'framed') hint(live ? 'Framed. Take the shot' : 'Framed. Tap the shutter to save it', 'g');
+  renderZooms();
+}
+function renderZooms() {
+  const custom = !ZOOMS.some(z => Math.abs(z - zoom) < .05);
+  const list = custom ? [...ZOOMS, zoom].sort((a, b) => a - b) : ZOOMS;
+  $('zooms').innerHTML = list.map(z => `<button type="button" data-z="${z}" aria-pressed="${Math.abs(z - zoom) < .05}">${Number.isInteger(z) ? z + 'x' : z.toFixed(1) + '×'}</button>`).join('');
+}
+$('zooms').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !src) return;
+  box = shown = null; anim = null; zoom = +b.dataset.z; zc = {x: .5, y: .5}; setState('idle');
+});
+$('asp').addEventListener('click', () => {
+  ai = (ai + 1) % ASPECTS.length; aspect = ASPECTS[ai][1];
+  $('asp').firstChild.textContent = ASPECTS[ai][0] + ' ';
+  $('wrap').style.aspectRatio = String(aspect);
+  $('wrap').style.width = `min(100%, calc(66vh * ${aspect}))`;
+  box = shown = null; anim = null; zoom = 1; zc = {x: .5, y: .5}; setState('idle');
+  if (!live && src) scan();
 });
 
-/* ---------- saliency + best-crop search ---------- */
-function analyze() {
-  const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
-  if (!sw || !sh) return;
-  const W = 64, H = Math.max(8, Math.round(W * sh / sw));
+/* ---------- scan: saliency + people + best-crop search ---------- */
+function scan() {
+  if (!src || state === 'scanning') return;
+  box = shown = null; setState('scanning'); scanAt = performance.now();
+  setTimeout(() => {
+    detect();
+    const b = analyze(view());
+    if (!b) { setState('idle'); return; }
+    box = b;
+    shown = {x: b.x - b.w * .15, y: b.y - b.h * .15, w: b.w * 1.3, h: b.h * 1.3};   // grows in, then settles
+    touchedAt = performance.now();
+    setState('sizing');
+  }, 650);
+}
+
+function analyze(v) {
+  const [sw, sh] = dims(); if (!sw || !sh) return null;
+  const W = 64, H = Math.max(8, Math.round(W * (v.h * sh) / (v.w * sw)));
   an.width = W; an.height = H;
-  actx.drawImage(src, 0, 0, W, H);
+  actx.drawImage(src, v.x * sw, v.y * sh, v.w * sw, v.h * sh, 0, 0, W, H);
   const d = actx.getImageData(0, 0, W, H).data, N = W * H;
   const L = new Float32Array(N), R = new Float32Array(N), G = new Float32Array(N), B = new Float32Array(N), Sat = new Float32Array(N);
   for (let i = 0; i < N; i++) {
@@ -121,90 +200,79 @@ function analyze() {
     E[y*W + x] = Math.hypot(gx, gy);
   }
   // colour contrast against the local surroundings (centre-surround)
-  const box3 = ch => { const I = integral(ch, W, H); return (x, y, r) => rectSum(I, W, Math.max(0,x-r), Math.max(0,y-r), Math.min(W,x+r+1), Math.min(H,y+r+1)) / ((Math.min(W,x+r+1)-Math.max(0,x-r)) * (Math.min(H,y+r+1)-Math.max(0,y-r))); };
-  const mR = box3(R), mG = box3(G), mB = box3(B);
+  const local = ch => { const I = integral(ch, W, H); return (x, y, r) => { const x0 = Math.max(0,x-r), y0 = Math.max(0,y-r), x1 = Math.min(W,x+r+1), y1 = Math.min(H,y+r+1); return rectSum(I, W, x0, y0, x1, y1) / ((x1-x0) * (y1-y0)); }; };
+  const mR = local(R), mG = local(G), mB = local(B);
   const C = new Float32Array(N), rad = Math.round(W / 8);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y*W + x;
     C[i] = Math.hypot(R[i] - mR(x,y,rad), G[i] - mG(x,y,rad), B[i] - mB(x,y,rad));
   }
-  const norm = a => { let m = 1e-6; for (const v of a) m = Math.max(m, v); return v => v / m; };
+  const norm = a => { let m = 1e-6; for (const q of a) m = Math.max(m, q); return q => q / m; };
   const nE = norm(E), nC = norm(C);
   const S = new Float32Array(N);
   for (let i = 0; i < N; i++) S[i] = .45*nE(E[i]) + .4*nC(C[i]) + .15*Sat[i];
 
-  // people, faces and pets pull the frame towards them
-  const P = dets.map(d => ({...d, x0: d.x*W, y0: d.y*H, x1: (d.x+d.w)*W, y1: (d.y+d.h)*H}));
+  // people, faces and pets (in this view's cell units) pull the frame towards them
+  const P = dets.map(q => ({...q, x0: (q.x - v.x) / v.w * W, y0: (q.y - v.y) / v.h * H, x1: (q.x + q.w - v.x) / v.w * W, y1: (q.y + q.h - v.y) / v.h * H}));
   for (const p of P) {
     const boost = (p.kind === 'face' ? 1.6 : p.kind === 'body' ? .7 : .6) * p.c;
     for (let y = Math.max(0, Math.floor(p.y0)); y < Math.min(H, Math.ceil(p.y1)); y++)
       for (let x = Math.max(0, Math.floor(p.x0)); x < Math.min(W, Math.ceil(p.x1)); x++) S[y*W + x] += boost;
   }
-  for (const p of P) if (p.kind === 'face') { const e = (p.y1 - p.y0) * .45; p.y0 -= e; }   // include hair, not just brows-to-chin
+  for (const p of P) if (p.kind === 'face') p.y0 -= (p.y1 - p.y0) * .45;   // include hair, not just brows-to-chin
   const faces = P.filter(p => p.kind === 'face');
 
-  // thirds-weighted search over candidate crops
   const SI = integral(S, W, H), total = rectSum(SI, W, 0, 0, W, H) || 1;
-  const pixAspect = aspect * (W / sw) / (H / sh); // keep aspect true in cell units
+  const cellAspect = aspect * (H / (v.h * sh)) / (W / (v.w * sw));   // frame shape in cell units
   const scoreAt = (x0, y0, cw, ch, s) => {
-      let tw = 0, ww = 0;
-      for (let y = y0; y < y0 + ch; y += 2) for (let x = x0; x < x0 + cw; x += 2) {
-        const u = (x - x0) / cw, v = (y - y0) / ch;
-        const du = Math.min(Math.abs(u - 1/3), Math.abs(u - 2/3)), dv = Math.min(Math.abs(v - 1/3), Math.abs(v - 2/3));
-        const w = .3 + Math.exp(-(du*du + dv*dv) / .02);
-        tw += S[y*W + x] * w; ww += w;
-      }
-      const dens = tw / ww;
-      const kept = rectSum(SI, W, x0, y0, x0 + cw, y0 + ch) / total;
-      const edge = (rectSum(SI, W, x0, y0, x0+cw, y0+1) + rectSum(SI, W, x0, y0+ch-1, x0+cw, y0+ch) +
-                    rectSum(SI, W, x0, y0, x0+1, y0+ch) + rectSum(SI, W, x0+cw-1, y0, x0+cw, y0+ch)) / (2*(cw+ch));
-      // rules for people: never cut a face, don't slice bodies without their face,
-      // leave headroom, and put eyes near the upper third line
-      let pen = 0, bonus = 0;
-      const x1 = x0 + cw, y1 = y0 + ch;
-      const inFrac = p => Math.max(0, Math.min(x1, p.x1) - Math.max(x0, p.x0)) * Math.max(0, Math.min(y1, p.y1) - Math.max(y0, p.y0)) / ((p.x1 - p.x0) * (p.y1 - p.y0) || 1);
-      for (const p of P) {
-        const f = inFrac(p), cut = Math.min(f, 1 - f) * 2;    // 0 = fully in or out, 1 = sliced in half
-        if (p.kind === 'face') {
-          if (f > .02 && f < .97) pen += .7 + 1.2 * cut;
-          if (f >= .97) {
-            if ((p.y0 - y0) / ch < .04) pen += .35;
-            const eye = (p.y0 + (p.y1 - p.y0) * .55 - y0) / ch;
-            bonus += .3 * Math.exp(-((eye - 1/3) ** 2) / .008);
-          }
-        } else {
-          const ownFace = faces.find(q => (q.x0 + q.x1) / 2 > p.x0 && (q.x0 + q.x1) / 2 < p.x1 && (q.y1 + q.y0) / 2 > p.y0 && (q.y1 + q.y0) / 2 < p.y1);
-          const faceIn = ownFace && inFrac(ownFace) >= .97;
-          pen += (faceIn ? .12 : .6) * cut;
-          bonus += .6 * f * p.c;                         // keep as much of each person as possible
+    let tw = 0, ww = 0;
+    for (let y = y0; y < y0 + ch; y += 2) for (let x = x0; x < x0 + cw; x += 2) {
+      const u = (x - x0) / cw, q = (y - y0) / ch;
+      const du = Math.min(Math.abs(u - 1/3), Math.abs(u - 2/3)), dv = Math.min(Math.abs(q - 1/3), Math.abs(q - 2/3));
+      const w = .3 + Math.exp(-(du*du + dv*dv) / .02);          // rule of thirds
+      tw += S[y*W + x] * w; ww += w;
+    }
+    const dens = tw / ww;
+    const kept = rectSum(SI, W, x0, y0, x0 + cw, y0 + ch) / total;
+    const edge = (rectSum(SI, W, x0, y0, x0+cw, y0+1) + rectSum(SI, W, x0, y0+ch-1, x0+cw, y0+ch) +
+                  rectSum(SI, W, x0, y0, x0+1, y0+ch) + rectSum(SI, W, x0+cw-1, y0, x0+cw, y0+ch)) / (2*(cw+ch));
+    // people: never cut a face, don't slice a body away from its face,
+    // leave headroom, eyes near the upper third, keep as much of each person as possible
+    let pen = 0, bonus = 0;
+    const x1 = x0 + cw, y1 = y0 + ch;
+    const inFrac = p => Math.max(0, Math.min(x1, p.x1) - Math.max(x0, p.x0)) * Math.max(0, Math.min(y1, p.y1) - Math.max(y0, p.y0)) / ((p.x1 - p.x0) * (p.y1 - p.y0) || 1);
+    for (const p of P) {
+      const f = inFrac(p), cut = Math.min(f, 1 - f) * 2;
+      if (p.kind === 'face') {
+        if (f > .02 && f < .97) pen += .7 + 1.2 * cut;
+        if (f >= .97) {
+          if ((p.y0 - y0) / ch < .04) pen += .35;
+          const eye = (p.y0 + (p.y1 - p.y0) * .55 - y0) / ch;
+          bonus += .3 * Math.exp(-((eye - 1/3) ** 2) / .008);
         }
+      } else {
+        const own = faces.find(q => (q.x0 + q.x1) / 2 > p.x0 && (q.x0 + q.x1) / 2 < p.x1 && (q.y0 + q.y1) / 2 > p.y0 && (q.y0 + q.y1) / 2 < p.y1);
+        pen += (own && inFrac(own) >= .97 ? .12 : .6) * cut;
+        bonus += .6 * f * p.c;
       }
-      return dens * (.9 + .15 * s) + .12 * kept - .55 * edge - pen + bonus;
+    }
+    return dens * (1 - .12 * s) + .08 * kept - .55 * edge - pen + bonus;   // favours tight frames on the subject
   };
   let best = null;
-  for (const s of [.38, .46, .55, .64, .74, .85]) {
-    let ch = Math.round(H * s), cw = Math.round(ch * pixAspect);
-    if (cw > W * .95) { cw = Math.round(W * .95); ch = Math.round(cw / pixAspect); }
+  for (const s of [.22, .28, .34, .42, .5, .6, .72]) {
+    let ch = Math.round(H * s), cw = Math.round(ch * cellAspect);
+    if (cw > W * .95) { cw = Math.round(W * .95); ch = Math.round(cw / cellAspect); }
     if (cw < 6 || ch < 6) continue;
     for (let y0 = 0; y0 + ch <= H; y0 += 2) for (let x0 = 0; x0 + cw <= W; x0 += 2) {
       const score = scoreAt(x0, y0, cw, ch, s);
-      if (!best || score > best.score) best = {score, x: x0 / W, y: y0 / H, w: cw / W, h: ch / H};
+      if (!best || score > best.score) best = {score, x0, y0, cw, ch};
     }
   }
-  if (!best) return;
-  if (live && target) {
-    // stick with the current frame unless the new one is clearly better
-    const x0 = Math.round(target.x * W), y0 = Math.round(target.y * H);
-    const cw = Math.round(target.w * W), ch = Math.round(target.h * H);
-    const inside = x0 >= 0 && y0 >= 0 && x0 + cw <= W && y0 + ch <= H && cw > 5 && ch > 5;
-    const cur = inside ? scoreAt(x0, y0, cw, ch, target.h) : -Infinity;
-    if (best.score < cur * 1.18 + .01) return;
-    target = best;
-  } else {
-    target = best;
-    if (!live || !box) box = {...best};
-  }
-  if (!live) guide(true);
+  if (!best) return null;
+  // back to source-normalised coordinates, with the exact frame shape
+  const w = best.cw / W * v.w, h = w * sw / sh / aspect;
+  const x = Math.min(v.x + v.w - w, v.x + best.x0 / W * v.w), y = Math.min(v.y + v.h - h, v.y + best.y0 / H * v.h);
+  return {x: Math.max(v.x, x), y: Math.max(v.y, y), w, h};
 }
 function integral(a, W, H) {
   const I = new Float64Array((W+1) * (H+1));
@@ -213,27 +281,23 @@ function integral(a, W, H) {
 }
 function rectSum(I, W, x0, y0, x1, y1) { const s = W + 1; return I[y1*s + x1] - I[y0*s + x1] - I[y1*s + x0] + I[y0*s + x0]; }
 
+/* ---------- people detection (MediaPipe, on-device) ---------- */
 function detect() {
+  dets = [];
   if (!faceDet || !src) return;
-  const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
-  if (!sw) return;
+  const [sw, sh] = dims(); if (!sw) return;
   const out = [], add = (kind, d) => { const b = d.boundingBox; out.push({kind, c: d.categories?.[0]?.score ?? 1, x: b.originX / sw, y: b.originY / sh, w: b.width / sw, h: b.height / sh}); };
   try {
     for (const d of faceDet.detect(src).detections) add('face', d);
     for (const d of objDet.detect(src).detections) add(d.categories[0].categoryName === 'person' ? 'body' : 'pet', d);
   } catch (e) { return; }
   dets = out;
-  const n = k => out.filter(d => d.kind === k).length, parts = [];
-  if (n('face')) parts.push(n('face') + (n('face') > 1 ? ' faces' : ' face'));
-  if (n('body')) parts.push(n('body') + (n('body') > 1 ? ' people' : ' person'));
-  if (n('pet')) parts.push(n('pet') + (n('pet') > 1 ? ' pets' : ' pet'));
-  $('hud').textContent = parts.join(' · ');
 }
 async function initDetectors() {
   $('hud').textContent = 'Loading people detection…';
   try {
-    const v = await import(MP + '/vision_bundle.mjs');
-    const fs = await v.FilesetResolver.forVisionTasks(MP + '/wasm');
+    const m = await import(MP + '/vision_bundle.mjs');
+    const fs = await m.FilesetResolver.forVisionTasks(MP + '/wasm');
     const make = async (Cls, file, opts) => {
       for (const delegate of ['GPU', 'CPU']) {
         try { return await Cls.createFromOptions(fs, {baseOptions: {modelAssetPath: new URL('models/' + file, location.href).href, delegate}, runningMode: 'IMAGE', ...opts}); }
@@ -241,102 +305,30 @@ async function initDetectors() {
       }
     };
     [faceDet, objDet] = await Promise.all([
-      make(v.FaceDetector, 'blaze_face_short_range.tflite', {minDetectionConfidence: .5}),
-      make(v.ObjectDetector, 'efficientdet_lite0.tflite', {scoreThreshold: .4, maxResults: 6, categoryAllowlist: ['person', 'dog', 'cat']})
+      make(m.FaceDetector, 'blaze_face_short_range.tflite', {minDetectionConfidence: .5}),
+      make(m.ObjectDetector, 'efficientdet_lite0.tflite', {scoreThreshold: .4, maxResults: 6, categoryAllowlist: ['person', 'dog', 'cat']})
     ]);
     $('hud').textContent = '';
-    if (!live && src) { detect(); box = target = null; analyze(); }
   } catch (e) {
-    $('hud').textContent = 'People detection is not available here';
+    $('hud').textContent = 'People detection is off here';
+    setTimeout(() => { $('hud').textContent = ''; }, 4000);
   }
 }
 
-/* ---------- coaching ---------- */
-function guide(now) {
-  if (!box) return;
-  const t = performance.now();
-  if (!now && t - lastTip < 450) return;
-  lastTip = t;
-  const cx = box.x + box.w/2, cy = box.y + box.h/2, dx = cx - .5, dy = cy - .5;
-  const zoom = Math.min(1 / box.w, 1 / box.h);
-  const moves = [];
-  if (dy < -.06) moves.push('up'); else if (dy > .06) moves.push('down');
-  if (dx < -.06) moves.push('left'); else if (dx > .06) moves.push('right');
-  const tip = $('tip');
-  if (moves.length) {
-    tip.textContent = 'Move your phone ' + moves.join(' and ');
-    tip.className = '';
-    $('sub').textContent = `Then zoom to about ${zoom.toFixed(1)}x`;
-  } else if (zoom > 1.15) {
-    tip.textContent = `Zoom in to ${zoom.toFixed(1)}x`;
-    tip.className = '';
-    $('sub').textContent = 'Or step closer: the shot is centred';
-  } else {
-    tip.textContent = 'Hold still. Take the shot';
-    tip.className = 'ok';
-    $('sub').textContent = 'The frame is right where it should be';
-  }
-  if (!live) $('sub').textContent = moves.length || zoom > 1.15
-    ? `In the moment you'd move ${moves.join(' and ') || 'closer'} and zoom ${zoom.toFixed(1)}x. Tap the shutter to save the crop.`
-    : 'Tap the shutter to save it.';
-}
-
-/* ---------- drawing ---------- */
-function fitRect() {
-  const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
-  const k = Math.max(cv.width / sw, cv.height / sh);      // cover the viewfinder
-  return {x: (cv.width - sw*k)/2, y: (cv.height - sh*k)/2, w: sw*k, h: sh*k};
-}
-function draw() {
-  const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
-  if (cv.width !== Math.round(r.width*dpr)) { cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr); }
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
-  if (!src) return;
-  const f = fitRect();
-  ctx.drawImage(src, f.x, f.y, f.w, f.h);
-  // thirds grid of the viewfinder
-  ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = dpr;
-  ctx.beginPath();
-  for (const t of [1/3, 2/3]) { ctx.moveTo(cv.width*t, 0); ctx.lineTo(cv.width*t, cv.height); ctx.moveTo(0, cv.height*t); ctx.lineTo(cv.width, cv.height*t); }
-  ctx.stroke();
-  // what the detectors found
-  ctx.lineWidth = 1.5*dpr;
-  for (const d of dets) {
-    ctx.strokeStyle = d.kind === 'face' ? 'rgba(255,255,255,.75)' : 'rgba(255,255,255,.35)';
-    ctx.setLineDash(d.kind === 'face' ? [] : [4*dpr, 4*dpr]);
-    ctx.beginPath(); ctx.roundRect(f.x + d.x*f.w, f.y + d.y*f.h, d.w*f.w, d.h*f.h, 6*dpr); ctx.stroke();
-  }
-  ctx.setLineDash([]);
-  if (!box) return;
-  const bx = f.x + box.x*f.w, by = f.y + box.y*f.h, bw = box.w*f.w, bh = box.h*f.h;
-  // dim outside the suggested frame
-  ctx.fillStyle = 'rgba(0,0,0,.38)';
-  ctx.beginPath(); ctx.rect(0, 0, cv.width, cv.height); ctx.roundRect(bx, by, bw, bh, 10*dpr); ctx.fill('evenodd');
-  // yellow frame
-  ctx.strokeStyle = '#ffd60a'; ctx.lineWidth = 3*dpr;
-  ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 10*dpr); ctx.stroke();
-  // dashed path from the centre of view to the centre of the frame
-  const cx = cv.width/2, cy = cv.height/2, tx = bx + bw/2, ty = by + bh/2;
-  ctx.setLineDash([7*dpr, 7*dpr]); ctx.lineWidth = 2*dpr;
-  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
-  const plus = (x, y, s) => { ctx.beginPath(); ctx.moveTo(x-s, y); ctx.lineTo(x+s, y); ctx.moveTo(x, y-s); ctx.lineTo(x, y+s); ctx.stroke(); };
-  ctx.lineWidth = 2*dpr; plus(tx, ty, 9*dpr);
-  ctx.strokeStyle = '#fff'; plus(cx, cy, 6*dpr);
-}
-/* follow the scene as the phone moves: estimate the global shift between frames */
+/* ---------- keep the frame pinned to the scene as the phone moves ---------- */
 function track() {
-  const sw = src.videoWidth, sh = src.videoHeight; if (!sw) return;
+  const [sw, sh] = dims(); if (!sw) return;
   const W = 48, H = Math.round(W * sh / sw), N = W * H, R = 4;
   tk.width = W; tk.height = H;
   tctx.drawImage(src, 0, 0, W, H);
   const d = tctx.getImageData(0, 0, W, H).data, Lc = new Float32Array(N);
   for (let i = 0; i < N; i++) Lc[i] = .299*d[i*4] + .587*d[i*4+1] + .114*d[i*4+2];
   const P = prevL; prevL = Lc;
-  if (!P || P.length !== N || !target) return;
+  if (!P || P.length !== N || !box) return;
   const cost = (dx, dy) => {
     let s = 0, n = 0;
-    for (let y = Math.max(R, dy + R); y < Math.min(H - R, H - R + dy); y += 1)
-      for (let x = Math.max(R, dx + R); x < Math.min(W - R, W - R + dx); x += 1) { s += Math.abs(Lc[y*W + x] - P[(y-dy)*W + x-dx]); n++; }
+    for (let y = Math.max(R, dy + R); y < Math.min(H - R, H - R + dy); y++)
+      for (let x = Math.max(R, dx + R); x < Math.min(W - R, W - R + dx); x++) { s += Math.abs(Lc[y*W + x] - P[(y-dy)*W + x-dx]); n++; }
     return n ? s / n : 1e9;
   };
   const C = {};
@@ -345,107 +337,240 @@ function track() {
   const sub = (a, b, c) => { const den = a - 2*b + c; return den > 0 ? Math.max(-.5, Math.min(.5, (a - c) / (2*den))) : 0; };
   const get = (x, y) => C[x+','+y] ?? cost(x, y);
   const fx = bx + sub(get(bx-1, by), bc, get(bx+1, by)), fy = by + sub(get(bx, by-1), bc, get(bx, by+1));
-  if (Math.abs(fx) + Math.abs(fy) < .15) return;           // ignore sensor noise
-  const ux = fx / W, uy = fy / H;
-  for (const b of [target, box, ...dets]) { b.x += ux; b.y += uy; }
+  if (Math.abs(fx) + Math.abs(fy) < .15) return;
+  for (const b of [box, shown, ...dets]) if (b) { b.x += fx / W; b.y += fy / H; }
 }
-function loop(t) {
-  const dt = Math.min(.1, (t - lastT) / 1000 || 0); lastT = t;
-  if (live) {
-    track();
-    if (t - lastAn > 300) { lastAn = t; detect(); analyze(); }
-    if (target) {
-      if (!box) box = {...target};
-      const k = 1 - Math.exp(-dt / .16);                    // smooth glide, ~0.16 s time constant
-      for (const p of ['x','y','w','h']) box[p] += (target[p] - box[p]) * k;
-      guide();
+
+/* ---------- coaching while locked ---------- */
+function coach(t) {
+  const v = view();
+  const dx = (box.x + box.w/2 - (v.x + v.w/2)) / v.w, dy = (box.y + box.h/2 - (v.y + v.h/2)) / v.h;
+  const near = state === 'centering' ? .07 : .045;
+  if (Math.abs(dx) < near && Math.abs(dy) < near) {
+    if (state !== 'centering') { state = 'centering'; centeredAt = t; hint('Centered — framing up…', 'y'); }
+    else if (t - centeredAt > 450) startFraming();
+    return;
+  }
+  if (state === 'centering') state = 'locked';
+  if (Math.abs(dx) > .75 || Math.abs(dy) > .75) { hint('Point back towards the frame', 'y'); return; }
+  const dirs = [];
+  const ax = Math.abs(dx) > .045, ay = Math.abs(dy) > .045;
+  if (ay) dirs.push(dy < 0 ? 'up' : 'down');
+  if (ax) dirs.push(dx < 0 ? 'left' : 'right');
+  if (ax && ay && Math.abs(dx) > Math.abs(dy)) dirs.reverse();
+  hint('Move your phone ' + dirs.join(' and '), 'y');
+}
+function animateTo(z, c, ms, done) {
+  anim = {z0: zoom, z1: z, c0: {...zc}, c1: c, t0: performance.now(), ms, done};
+}
+function startFraming() {
+  const b = baseView();
+  const z = Math.min(8, Math.max(1, b.w / box.w));
+  setState('framing');
+  animateTo(z, {x: box.x + box.w/2, y: box.y + box.h/2}, 900, () => { box = shown = null; setState('framed'); });
+}
+function unframe() {
+  box = shown = null;
+  setState('unframing');
+  animateTo(1, {x: .5, y: .5}, 500, () => { setState('idle'); if (!live) scan(); });
+}
+
+/* ---------- drawing ---------- */
+function draw(t) {
+  const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width*dpr) || cv.height !== Math.round(r.height*dpr)) { cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr); }
+  ctx.fillStyle = '#111'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (!src) return;
+  const [sw, sh] = dims(); if (!sw) return;
+  const v = view();
+  ctx.drawImage(src, v.x*sw, v.y*sh, v.w*sw, v.h*sh, 0, 0, cv.width, cv.height);
+  // thirds grid
+  ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = dpr;
+  ctx.beginPath();
+  for (const q of [1/3, 2/3]) { ctx.moveTo(cv.width*q, 0); ctx.lineTo(cv.width*q, cv.height); ctx.moveTo(0, cv.height*q); ctx.lineTo(cv.width, cv.height*q); }
+  ctx.stroke();
+  // scanning sweep
+  if (state === 'scanning') {
+    const y = ((t - scanAt) / 650 % 1) * cv.height, g = ctx.createLinearGradient(0, y - 80*dpr, 0, y);
+    g.addColorStop(0, 'rgba(255,214,10,0)'); g.addColorStop(1, 'rgba(255,214,10,.22)');
+    ctx.fillStyle = g; ctx.fillRect(0, y - 80*dpr, cv.width, 80*dpr);
+  }
+  if (shown && ['sizing', 'locked', 'centering'].includes(state)) {
+    const s = toScreen(shown, v);
+    if (state !== 'sizing') {                 // path from the middle of the view to the frame
+      const cx = cv.width/2, cy = cv.height/2, tx = s.x + s.w/2, ty = s.y + s.h/2;
+      ctx.strokeStyle = 'rgba(255,214,10,.9)'; ctx.lineWidth = 2*dpr; ctx.setLineDash([5*dpr, 6*dpr]);
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = '#ffd60a';
+      ctx.beginPath(); ctx.moveTo(cx - 9*dpr, cy); ctx.lineTo(cx + 9*dpr, cy); ctx.moveTo(cx, cy - 9*dpr); ctx.lineTo(cx, cy + 9*dpr); ctx.stroke();
+    }
+    ctx.strokeStyle = '#ffd60a'; ctx.lineWidth = 3*dpr;
+    ctx.beginPath(); ctx.roundRect(s.x, s.y, s.w, s.h, 8*dpr); ctx.stroke();
+    if (state === 'sizing') {                 // resize handle
+      ctx.fillStyle = '#ffd60a'; ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 2*dpr;
+      ctx.beginPath(); ctx.arc(s.x + s.w, s.y + s.h, 8*dpr, 0, 7); ctx.fill(); ctx.stroke();
     }
   }
-  draw();
+  if ((state === 'framing' || state === 'framed') && roll !== null) {   // level line
+    const level = Math.abs(roll) < 1.5 * Math.PI / 180, len = cv.width * .32;
+    ctx.save(); ctx.translate(cv.width/2, cv.height/2); ctx.rotate(level ? 0 : -roll);
+    ctx.strokeStyle = level ? '#4cd964' : '#ffd60a'; ctx.lineWidth = 2*dpr;
+    ctx.beginPath(); ctx.moveTo(-len/2, 0); ctx.lineTo(-10*dpr, 0); ctx.moveTo(10*dpr, 0); ctx.lineTo(len/2, 0); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function loop(t) {
+  const dt = Math.min(.1, (t - lastT) / 1000 || 0); lastT = t;
+  if (live && ['sizing', 'locked', 'centering'].includes(state)) track(); else prevL = null;
+  if (box && shown && !drag) { const k = 1 - Math.exp(-dt / .12); for (const p of ['x','y','w','h']) shown[p] += (box[p] - shown[p]) * k; }
+  if (anim) {
+    const u = Math.min(1, (t - anim.t0) / anim.ms), e = u < .5 ? 2*u*u : 1 - (-2*u + 2) ** 2 / 2;
+    zoom = anim.z0 + (anim.z1 - anim.z0) * e;
+    zc = {x: anim.c0.x + (anim.c1.x - anim.c0.x) * e, y: anim.c0.y + (anim.c1.y - anim.c0.y) * e};
+    if (u >= 1) { const d = anim.done; anim = null; d(); }
+  }
+  if (state === 'sizing' && !drag && t - touchedAt > 2600) lock();
+  if (live && box && (state === 'locked' || state === 'centering')) coach(t);
+  draw(t);
   requestAnimationFrame(loop);
 }
+function lock() {
+  if (live) { setState('locked'); prevL = null; }
+  else startFraming();                       // a photo can't be re-aimed: frame it straight away
+}
+
+/* ---------- resizing the frame by its corner, or moving it ---------- */
+function pt(e) { const r = cv.getBoundingClientRect(), dpr = cv.width / r.width; return {x: (e.clientX - r.left) * dpr, y: (e.clientY - r.top) * dpr, dpr}; }
+cv.addEventListener('pointerdown', e => {
+  if (!box || !['sizing', 'locked', 'centering'].includes(state)) return;
+  const p = pt(e), v = view(), s = toScreen(box, v);
+  const nearHandle = Math.hypot(p.x - (s.x + s.w), p.y - (s.y + s.h)) < 30 * p.dpr;
+  const inside = p.x > s.x && p.x < s.x + s.w && p.y > s.y && p.y < s.y + s.h;
+  if (!nearHandle && !inside) return;
+  drag = nearHandle ? {kind: 'size'} : {kind: 'move', ox: p.x - s.x, oy: p.y - s.y};
+  shown = {...box};
+  if (state !== 'sizing') setState('sizing');
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const p = pt(e), v = view(), [sw, sh] = dims();
+  const nx = v.x + p.x / cv.width * v.w, ny = v.y + p.y / cv.height * v.h;
+  if (drag.kind === 'size') {
+    const wpx = Math.max((nx - box.x) * sw, (ny - box.y) * sh * aspect, v.w * sw * .12);
+    const maxW = Math.min((v.x + v.w - box.x) * sw, (v.y + v.h - box.y) * sh * aspect);
+    const w = Math.min(wpx, maxW);
+    box.w = w / sw; box.h = w / aspect / sh;
+  } else {
+    box.x = Math.min(v.x + v.w - box.w, Math.max(v.x, v.x + (p.x - drag.ox) / cv.width * v.w));
+    box.y = Math.min(v.y + v.h - box.h, Math.max(v.y, v.y + (p.y - drag.oy) / cv.height * v.h));
+  }
+  shown = {...box};
+});
+const endDrag = () => { if (!drag) return; drag = null; touchedAt = performance.now(); lock(); };
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
 
 /* ---------- sources ---------- */
 function demoScene() {
   const c = document.createElement('canvas'); c.width = 900; c.height = 1200;
   const g = c.getContext('2d');
-  const sky = g.createLinearGradient(0, 0, 0, 800); sky.addColorStop(0, '#3f8fd6'); sky.addColorStop(1, '#bfe0f5');
+  const sky = g.createLinearGradient(0, 0, 0, 800); sky.addColorStop(0, '#2a4f86'); sky.addColorStop(.75, '#f08a3c'); sky.addColorStop(1, '#ffcf73');
   g.fillStyle = sky; g.fillRect(0, 0, 900, 1200);
-  g.fillStyle = 'rgba(255,255,255,.92)';
-  for (const [x, y, s] of [[640, 260, 1], [180, 140, .7], [760, 520, .8]]) for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(x + (i-2.5)*38*s, y + Math.sin(i*1.7)*16*s, (40 + (i%3)*12)*s, 0, 7); g.fill(); }
-  g.fillStyle = '#d8d2c4'; g.fillRect(0, 380, 170, 560);
-  g.fillStyle = '#9fb6c2'; for (let y = 420; y < 900; y += 54) for (const x of [24, 96]) g.fillRect(x, y, 44, 26);
-  g.fillStyle = '#2e7da1'; g.fillRect(0, 960, 900, 240);
-  g.fillStyle = '#e9e0cc'; g.fillRect(0, 900, 900, 70);
-  const palm = (x, base, h, lean) => {
-    g.strokeStyle = '#6b5a45'; g.lineWidth = 16; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + lean*.4, base - h*.5, x + lean, base - h); g.stroke();
-    const tx = x + lean, ty = base - h;
-    g.strokeStyle = '#2f6b2a'; g.lineWidth = 9;
-    for (let a = 0; a < 9; a++) { const ang = a / 9 * Math.PI * 2; g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo(tx + Math.cos(ang)*70, ty + Math.sin(ang)*40 - 30, tx + Math.cos(ang)*140, ty + Math.sin(ang)*60 + 30); g.stroke(); }
-  };
-  palm(470, 940, 560, 60); palm(560, 940, 470, -40); palm(830, 940, 380, 30);
-  for (const [x, col] of [[120, '#f2a07b'], [330, '#f4c1a5'], [700, '#f2a07b']]) {
-    g.fillStyle = '#8a7a66'; g.fillRect(x - 3, 820, 6, 90);
-    g.fillStyle = col; g.beginPath(); g.moveTo(x - 80, 840); g.quadraticCurveTo(x, 760, x + 80, 840); g.fill();
-  }
+  g.fillStyle = 'rgba(255,255,255,.35)';
+  for (const [x, y, s] of [[640, 230, 1], [180, 140, .7]]) for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(x + (i-2.5)*40*s, y + Math.sin(i*1.7)*10*s, 60*s, 16*s, 0, 0, 7); g.fill(); }
+  g.fillStyle = '#ffe9b0'; g.beginPath(); g.arc(620, 690, 26, 0, 7); g.fill();
+  const sea = g.createLinearGradient(0, 700, 0, 960); sea.addColorStop(0, '#5d4a5e'); sea.addColorStop(1, '#2b3346');
+  g.fillStyle = sea; g.fillRect(0, 700, 900, 260);
+  g.fillStyle = 'rgba(255,190,90,.75)'; for (let y = 715; y < 950; y += 18) g.fillRect(620 - 30 + Math.sin(y)*12, y, 60 - (y - 715) / 8, 4);
+  g.fillStyle = '#1c1f26'; g.fillRect(0, 692, 380, 10); for (let x = 20; x < 380; x += 34) g.fillRect(x, 680, 4, 20);
+  g.fillStyle = '#cdb79a'; g.beginPath(); g.moveTo(0, 1200); g.lineTo(0, 880); g.quadraticCurveTo(420, 940, 900, 1120); g.lineTo(900, 1200); g.fill();
   return c;
 }
-function useImage(img, label) {
-  stopCam(); src = img; box = target = null; $('mode').textContent = label;
-  $('wrap').style.aspectRatio = '3 / 4';
-  dets = []; $('hud').textContent = faceDet || $('hud').textContent.startsWith('Loading') ? $('hud').textContent : '';
-  detect(); analyze();
+function useImage(img) {
+  stopCam(); src = img; box = shown = null; zoom = 1; zc = {x: .5, y: .5}; anim = null;
+  setState('idle'); scan();
 }
 async function startCam() {
+  try {   // the level line needs motion access; iPhone asks for it on a tap
+    if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) DeviceMotionEvent.requestPermission().catch(() => {});
+  } catch (e) {}
   try {
-    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1920}}, audio: false});
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 3840}, height: {ideal: 2160}}, audio: false});
     const v = document.createElement('video');
     v.playsInline = true; v.muted = true; v.srcObject = stream; await v.play();
-    src = v; live = true; box = target = null; prevL = null; $('mode').textContent = 'Live';
-    $('cam').textContent = 'Stop camera';
+    src = v; live = true; box = shown = null; zoom = 1; zc = {x: .5, y: .5}; anim = null; prevL = null;
+    $('cam').setAttribute('aria-pressed', 'true'); $('pick').setAttribute('aria-pressed', 'false');
+    setState('idle');
   } catch (e) {
-    $('tip').textContent = 'Live camera is blocked here';
-    $('tip').className = '';
-    $('sub').textContent = 'This viewer does not allow the camera. Use “Take or pick photo”, or open the page from its own web address.';
+    hint('The camera is blocked here. Open the page in Safari, or tap Photo.', 'y');
   }
 }
 function stopCam() {
   if (stream) for (const t of stream.getTracks()) t.stop();
-  stream = null; live = false; $('cam').textContent = 'Live camera';
+  stream = null; live = false;
+  $('cam').setAttribute('aria-pressed', 'false');
 }
-$('cam').addEventListener('click', () => live ? useImage(demoScene(), 'Demo scene') : startCam());
+addEventListener('devicemotion', e => {
+  const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+  const r = g.y < 0 ? Math.atan2(g.x, -g.y) : Math.atan2(-g.x, g.y);
+  roll = roll === null ? r : roll + (r - roll) * .2;
+});
+$('cam').addEventListener('click', () => { if (!live) startCam(); });
 $('pick').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', e => {
   const f = e.target.files[0]; if (!f) return;
   const img = new Image();
-  img.onload = () => useImage(img, 'Your photo');
+  img.onload = () => { useImage(img); $('pick').setAttribute('aria-pressed', 'true'); };
   img.src = URL.createObjectURL(f);
   e.target.value = '';
 });
-
-/* ---------- shutter: save the suggested crop ---------- */
-$('shut').addEventListener('click', () => {
-  if (!src || !box) return;
-  const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
-  const c = document.createElement('canvas');
-  c.width = Math.round(box.w * sw); c.height = Math.round(box.h * sh);
-  const g = c.getContext('2d');
-  g.drawImage(src, box.x*sw, box.y*sh, c.width, c.height, 0, 0, c.width, c.height);
-  // film-style date stamp
-  const n = new Date(), p = v => String(v).padStart(2, '0');
-  const fs = Math.round(c.width * .045);
-  g.font = `600 ${fs}px "Courier New", monospace`; g.fillStyle = '#ff8a1f'; g.textAlign = 'right';
-  g.shadowColor = 'rgba(255,90,0,.6)'; g.shadowBlur = fs * .4;
-  g.fillText(`'${p(n.getFullYear() % 100)} ${p(n.getMonth()+1)} ${p(n.getDate())}`, c.width - fs, c.height - fs);
-  c.toBlob(b => {
-    $('shot').src = URL.createObjectURL(b);
-    $('out').style.display = 'block';
-    $('out').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center'});
-  }, 'image/jpeg', .92);
+$('act').addEventListener('click', () => {
+  if (state === 'idle') scan();
+  else if (state === 'framed' || state === 'framing') unframe();
+  else if (state !== 'scanning' && state !== 'unframing') { box = shown = null; setState('idle'); }
 });
 
-useImage(demoScene(), 'Demo scene');
+/* ---------- shutter and review ---------- */
+$('shut').addEventListener('click', () => {
+  if (!src) return;
+  const [sw, sh] = dims(); if (!sw) return;
+  const r = box && ['sizing', 'locked', 'centering'].includes(state) ? box : view();
+  const x = Math.max(0, r.x * sw), y = Math.max(0, r.y * sh), w = Math.min(sw - x, r.w * sw), h = Math.min(sh - y, r.h * sh);
+  const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h);
+  c.getContext('2d').drawImage(src, x, y, w, h, 0, 0, c.width, c.height);
+  const fl = $('flash'); fl.style.transition = 'none'; fl.style.opacity = .8;
+  requestAnimationFrame(() => { fl.style.transition = ''; fl.style.opacity = 0; });
+  c.toBlob(b => {
+    if (lastShot) URL.revokeObjectURL(lastShot.url);
+    lastShot = {blob: b, url: URL.createObjectURL(b)};
+    $('thumb').style.backgroundImage = `url(${lastShot.url})`;
+    openReview();
+  }, 'image/jpeg', .93);
+});
+function openReview() {
+  if (!lastShot) return;
+  $('shot').src = lastShot.url; $('rmsg').textContent = '';
+  $('review').classList.add('on');
+}
+$('thumb').addEventListener('click', openReview);
+$('del').addEventListener('click', () => {
+  if (lastShot) URL.revokeObjectURL(lastShot.url);
+  lastShot = null; $('thumb').style.backgroundImage = '';
+  $('review').classList.remove('on');
+});
+$('save').addEventListener('click', async () => {
+  const file = new File([lastShot.blob], `framed-${Date.now()}.jpg`, {type: 'image/jpeg'});
+  try {
+    if (navigator.canShare?.({files: [file]})) { await navigator.share({files: [file]}); $('review').classList.remove('on'); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  $('rmsg').textContent = 'Press and hold the photo, then choose Save to Photos.';
+});
+$('review').addEventListener('click', e => { if (e.target === $('review')) $('review').classList.remove('on'); });
+
+setState('idle');
+useImage(demoScene());
 requestAnimationFrame(loop);
 initDetectors();
 }
