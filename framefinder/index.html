@@ -69,6 +69,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   repeating-linear-gradient(90deg,#4a4740 0 1px,transparent 1px 8px) 0 50%/100% 9px no-repeat}
 .ruler::-webkit-slider-thumb{-webkit-appearance:none;width:4px;height:28px;border-radius:2px;background:var(--acc);box-shadow:0 0 0 2px #000}
 .ruler::-moz-range-thumb{width:4px;height:28px;border:0;border-radius:2px;background:var(--acc)}
+.ruler{touch-action:none;cursor:ew-resize}
 .ruler:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .chips{display:inline-flex;gap:6px}
 .chip{min-height:30px;padding:0 12px;border-radius:999px;border:0;background:#1c1c1e;color:#9b978f;font-size:13px;font-weight:600}
@@ -1670,12 +1671,40 @@ $('panel').addEventListener('input', e => {
   if (e.target.id === 'datestamp') { commit(); ed.date = e.target.checked; paint(); }
 });
 $('panel').addEventListener('change', e => { if (e.target.id === 'slider') { sliding = false; panel(); } });
-$('panel').addEventListener('dblclick', e => {                // double-tap a slider to reset it
-  if (e.target.id !== 'slider') return;
-  const k = e.target.dataset.k, f = fresh(); commit();
+function resetSlider(el) {                                     // double-tap a slider to reset it
+  const k = el.dataset.k, f = fresh(); commit();
   if (k === 'amt') ed.amt = 100; else storeFor(k)[k] = k in f.adj ? f.adj[k] : f.fx[k];
   panel(); paint();
+}
+$('panel').addEventListener('dblclick', e => { if (e.target.id === 'slider') resetSlider(e.target); });
+// Drag anywhere on the ruler to change the value, like scrubbing a dial: it moves from where it is,
+// one step per few pixels, so you can land exactly on 79 without having to grab the thin marker.
+let scrub = null, lastTap = 0;
+$('panel').addEventListener('touchstart', e => { if (e.target.id === 'slider') e.preventDefault(); }, {passive: false});
+$('panel').addEventListener('pointerdown', e => {
+  const el = e.target; if (el.id !== 'slider') return;
+  e.preventDefault();
+  const now = performance.now();
+  if (now - lastTap < 320) { lastTap = 0; resetSlider(el); return; }
+  lastTap = now;
+  el.setPointerCapture(e.pointerId);
+  scrub = {el, id: e.pointerId, x: e.clientX, v: +el.value, moved: false};
 });
+$('panel').addEventListener('pointermove', e => {
+  if (!scrub || e.pointerId !== scrub.id) return;
+  const el = scrub.el, min = +el.min, max = +el.max, w = el.getBoundingClientRect().width;
+  const dx = e.clientX - scrub.x;
+  if (Math.abs(dx) > 3) { scrub.moved = true; lastTap = 0; }
+  const v = Math.max(min, Math.min(max, Math.round(scrub.v + dx / w * (max - min))));
+  if (v !== +el.value) { el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); }
+});
+const endScrub = e => {
+  if (!scrub || e.pointerId !== scrub.id) return;
+  const el = scrub.el, moved = scrub.moved; scrub = null;
+  if (moved) el.dispatchEvent(new Event('change', {bubbles: true}));
+};
+$('panel').addEventListener('pointerup', endScrub);
+$('panel').addEventListener('pointercancel', endScrub);
 $('undo').addEventListener('click', () => { if (!hist.length) return; fut.push(JSON.stringify(ed)); Object.assign(ed, JSON.parse(hist.pop())); panel(); paint(); });
 $('redo').addEventListener('click', () => { if (!fut.length) return; hist.push(JSON.stringify(ed)); Object.assign(ed, JSON.parse(fut.pop())); panel(); paint(); });
 $('cancel').addEventListener('click', () => { lastShot.ed = null; $('review').classList.remove('on'); });
