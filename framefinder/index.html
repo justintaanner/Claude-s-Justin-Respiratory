@@ -20,7 +20,8 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .top .src button{color:var(--mute)}
 .top .src button[aria-pressed=true]{color:var(--ink)}
 #wrap{position:relative;margin:0 auto;aspect-ratio:3/4;width:min(100%,calc(66vh * .75));background:#111;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-#stage{display:block;width:100%;height:100%}
+#stage{display:block;width:100%;height:100%;position:relative;z-index:1}
+#live{position:absolute;left:0;top:0;transform-origin:0 0;object-fit:fill;will-change:transform;z-index:0;pointer-events:none}
 #hud{position:absolute;top:10px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;background:rgba(0,0,0,.6);padding:4px 12px;border-radius:999px}
 #hud:empty{display:none}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
@@ -655,14 +656,20 @@ function integral(a, W, H) {
 function rectSum(I, W, x0, y0, x1, y1) { const s = W + 1; return I[y1*s + x1] - I[y0*s + x1] - I[y1*s + x0] + I[y0*s + x0]; }
 
 /* ---------- people detection (MediaPipe, on-device) ---------- */
+const detCanvas = document.createElement('canvas');
 function detect() {
   dets = [];
   if (!faceDet || !src) return;
-  const [sw, sh] = dims(); if (!sw) return;
+  const [sw0, sh0] = dims(); if (!sw0) return;
+  // the detectors only need a small picture: a 640 px copy is many times faster than the full 4K frame
+  const k = Math.min(1, 960 / Math.max(sw0, sh0)), img = detCanvas;
+  img.width = Math.round(sw0 * k); img.height = Math.round(sh0 * k);
+  img.getContext('2d').drawImage(src, 0, 0, img.width, img.height);
+  const sw = img.width, sh = img.height;
   const out = [], add = (kind, d) => { const b = d.boundingBox; out.push({kind, name: d.categories?.[0]?.categoryName, c: d.categories?.[0]?.score ?? 1, x: b.originX / sw, y: b.originY / sh, w: b.width / sw, h: b.height / sh}); };
   try {
-    for (const d of faceDet.detect(src).detections) add('face', d);
-    for (const d of objDet.detect(src).detections) add(d.categories[0].categoryName === 'person' ? 'body' : 'subject', d);
+    for (const d of faceDet.detect(img).detections) add('face', d);
+    for (const d of objDet.detect(img).detections) add(d.categories[0].categoryName === 'person' ? 'body' : 'subject', d);
   } catch (e) { return; }
   dets = out;
 }
@@ -684,6 +691,9 @@ async function initDetectors() {
       make(m.ImageClassifier, 'efficientnet_lite0.tflite', {maxResults: 5}, ['CPU']).catch(() => null)   // its int8 output breaks on the GPU; once per scan is cheap on the CPU
     ]);
     if ($('hud').textContent.startsWith('Loading')) $('hud').textContent = '';
+    // run each once on a blank picture now, so the first real scan doesn't stall while they warm up
+    setTimeout(() => { try { const w = document.createElement('canvas'); w.width = 320; w.height = 240; w.getContext('2d').fillRect(0, 0, 320, 240);
+      faceDet.detect(w); objDet.detect(w); clsDet?.classify(w); } catch (e) {} }, 50);
   } catch (e) {
     $('hud').textContent = 'People detection is off here';
     setTimeout(() => { $('hud').textContent = ''; }, 4000);
@@ -761,13 +771,22 @@ function unframe() {
 
 /* ---------- drawing ---------- */
 function draw(t) {
-  const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
   if (cv.width !== Math.round(r.width*dpr) || cv.height !== Math.round(r.height*dpr)) { cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr); }
-  ctx.fillStyle = '#111'; ctx.fillRect(0, 0, cv.width, cv.height);
+  const onScreen = src && src.tagName === 'VIDEO' && src.parentNode === $('wrap');
+  if (onScreen) ctx.clearRect(0, 0, cv.width, cv.height);
+  else { ctx.fillStyle = '#111'; ctx.fillRect(0, 0, cv.width, cv.height); }
   if (!src) return;
   const [sw, sh] = dims(); if (!sw) return;
   const v = view();
-  ctx.drawImage(src, v.x*sw, v.y*sh, v.w*sw, v.h*sh, 0, 0, cv.width, cv.height);
+  if (onScreen) {
+    // the phone shows the camera video itself (smooth, done by the graphics chip); zoom and pan
+    // are a transform on it, and this canvas only draws the frame, grid and labels on top
+    const W = r.width, H = r.height, sx = 1 / v.w, sy = 1 / v.h;
+    if (src._w !== W || src._h !== H) { src.style.width = W + 'px'; src.style.height = H + 'px'; src._w = W; src._h = H; }
+    const tf = `translate(${(-v.x * W * sx).toFixed(2)}px,${(-v.y * H * sy).toFixed(2)}px) scale(${sx.toFixed(5)},${sy.toFixed(5)})`;
+    if (src._tf !== tf) { src.style.transform = tf; src._tf = tf; }
+  } else ctx.drawImage(src, v.x*sw, v.y*sh, v.w*sw, v.h*sh, 0, 0, cv.width, cv.height);
   // thirds grid
   ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = dpr;
   ctx.beginPath();
@@ -956,7 +975,9 @@ async function startCam() {
     $('hud').textContent = (label || 'Camera') + (st.width ? ` · ${Math.max(st.width, st.height)}×${Math.min(st.width, st.height)}` : '') + (lens.hw ? ' · lens zoom on' : ' · digital zoom');
     setTimeout(() => { if ($('hud').textContent.includes('zoom')) $('hud').textContent = ''; }, 4000);
     const v = document.createElement('video');
-    v.playsInline = true; v.muted = true; v.srcObject = stream; await v.play();
+    v.id = 'live'; v.playsInline = true; v.muted = true; v.setAttribute('playsinline', ''); v.srcObject = stream;
+    $('live')?.remove(); $('wrap').insertBefore(v, cv);
+    await v.play();
     src = v; live = true; box = shown = tag = null; scanId++; zoom = 1; zc = {x: .5, y: .5}; anim = null; prevL = null;
     $('cam').setAttribute('aria-pressed', 'true'); $('pick').setAttribute('aria-pressed', 'false');
     setState('idle');
@@ -966,7 +987,7 @@ async function startCam() {
 }
 function stopCam() {
   if (stream) for (const t of stream.getTracks()) t.stop();
-  stream = null; live = false; vtrack = null;
+  stream = null; live = false; vtrack = null; $('live')?.remove();
   lens = {hw: false, base: 1, min: 1, max: 1, label: ''}; hwZoom = 1;
   $('cam').setAttribute('aria-pressed', 'false');
 }
@@ -1420,7 +1441,12 @@ function scaled(src, maxSide) {
   return c;
 }
 // a soft blur that works in every browser: shrink, then stretch back up (twice, so it's smooth)
+const blurCache = new WeakMap();   // a blur only depends on the photo, so make it once
 function blurred(src, k) {
+  let m = blurCache.get(src); if (!m) blurCache.set(src, m = {});
+  return m[k] || (m[k] = blurNow(src, k));
+}
+function blurNow(src, k) {
   const w = src.width, h = src.height, s1 = Math.max(1, Math.round(w / k)), t1 = Math.max(1, Math.round(h / k));
   const a = document.createElement('canvas'); a.width = Math.max(1, s1 * 2); a.height = Math.max(1, t1 * 2);
   const b = document.createElement('canvas'); b.width = s1; b.height = t1;
@@ -1643,7 +1669,9 @@ function shotInfo() {
 }
 let shotCount = 0;
 function finished(maxSide) {
-  const base = maxSide ? scaled(lastShot.canvas, maxSide) : lastShot.canvas;
+  // the photo at preview size, shrunk once per size instead of on every change
+  const bases = lastShot.bases && lastShot.bases.of === lastShot.canvas ? lastShot.bases : (lastShot.bases = {of: lastShot.canvas});
+  const base = maxSide ? bases[maxSide] || (bases[maxSide] = scaled(lastShot.canvas, maxSide)) : lastShot.canvas;
   return frameIt(develop(base, ed), ed.frame, shotInfo());
 }
 
@@ -1651,11 +1679,14 @@ function finished(maxSide) {
 let paintQueued = false;
 const isDirty = () => { const f = fresh(); return {looks: ed.look !== 0, adjust: ADJUST.some(([k]) => ed.adj[k] !== f.adj[k]),
   effects: EFFECTS.some(([k]) => ed.fx[k] !== f.fx[k]), frames: ed.frame !== 'none' || ed.date}; };
-function paint() {
+// while a slider is moving, a lighter preview keeps up with your finger; the full one follows when you let go
+let quickPaint = false;
+function paint(quick = false) {
+  quickPaint = quick;
   if (paintQueued) return; paintQueued = true;
   requestAnimationFrame(() => {
     paintQueued = false;
-    const out = finished(1100), c = $('rvc');
+    const out = finished(quickPaint ? 560 : 1100), c = $('rvc');
     c.width = out.width; c.height = out.height; c.getContext('2d').drawImage(out, 0, 0);
     const dirty = isDirty();
     for (const b of $('tabs').children) { b.setAttribute('aria-selected', b.dataset.t === tab); b.classList.toggle('dot', dirty[b.dataset.t]); }
@@ -1727,11 +1758,11 @@ $('panel').addEventListener('input', e => {
     if (k === 'amt') ed.amt = v; else storeFor(k)[k] = v;
     const lab = $('panel').querySelector('.rlab b'); if (lab) lab.textContent = (v > 0 && +e.target.min < 0 ? '+' : '') + v;
     const chip = $('panel').querySelector(`.chip[data-p="${k}"]`); if (chip) chip.textContent = (k === 'grain' ? 'Grain ' : 'Size ') + v;
-    paint();
+    paint(true);
   }
   if (e.target.id === 'datestamp') { commit(); ed.date = e.target.checked; paint(); }
 });
-$('panel').addEventListener('change', e => { if (e.target.id === 'slider') { sliding = false; panel(); } });
+$('panel').addEventListener('change', e => { if (e.target.id === 'slider') { sliding = false; panel(); paint(); } });
 function resetSlider(el) {                                     // double-tap a slider to reset it
   const k = el.dataset.k, f = fresh(); commit();
   if (k === 'amt') ed.amt = 100; else storeFor(k)[k] = k in f.adj ? f.adj[k] : f.fx[k];
