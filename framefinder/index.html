@@ -124,7 +124,7 @@ dialog#aiset::backdrop{background:rgba(0,0,0,.6)}
 <dialog id="aiset" aria-labelledby="aih">
   <form method="dialog">
     <h2 id="aih">AI shot descriptions</h2>
-    <p>With AI on, each scan sends one small picture of the view to Claude. Claude picks the shot, names it ("red parasols in light") and gives you a tip. Without it, the app picks the shot on your phone and names only people and animals.</p>
+    <p>With AI on, each scan sends one small picture of the view to Claude. Claude picks the shot, names it ("red parasols in light") and gives you a tip. Without it, everything stays on your phone: it still names about 1,000 everyday things and the light ("dog in golden light"), just more simply.</p>
     <p>Paste your own Anthropic API key. It stays in this browser on this phone and is sent only to Anthropic. About 1¢ a scan with Opus, much less with Haiku.</p>
     <label for="aikey">API key</label>
     <input id="aikey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…">
@@ -181,7 +181,7 @@ let src = null, live = false, stream = null;
 let state = 'idle';          // idle | scanning | sizing | locked | centering | framing | framed | unframing
 let box = null, shown = null; // suggested frame (source-normalised) and its eased on-screen copy
 let zoom = 1, zc = {x: .5, y: .5}, anim = null;
-let faceDet = null, objDet = null, dets = [], prevL = null;
+let faceDet = null, objDet = null, clsDet = null, dets = [], prevL = null;
 let lastT = 0, touchedAt = 0, centeredAt = 0, roll = null, drag = null, scanAt = 0;
 let lastShot = null;
 let tag = null;               // what the shot is: {label, tip} from Claude, or named from what the phone detected
@@ -277,7 +277,7 @@ async function scan() {
   const best = (analyze(view(), prior) || [])[0];
   if (!best) { setState('idle'); return; }
   box = {...best};
-  if (!tag) tag = nameIt(box);
+  if (!tag) tag = describe(box);
   shown = {x: best.x - best.w * .1, y: best.y - best.h * .1, w: best.w * 1.2, h: best.h * 1.2};   // grows in, then settles
   touchedAt = performance.now();
   setState('sizing');
@@ -349,22 +349,96 @@ function aiFailed(e) {
   setTimeout(() => { if ($('hud').textContent === msg) $('hud').textContent = ''; }, 4500);
   return null;
 }
-// without AI: name the shot after the people or animals the phone found in it
-function nameIt(b) {
+// without AI: say what the shot is from what the phone can see itself.
+// 1) people and animals the detector is sure of, 2) else the thing the classifier sees,
+// 3) the light, measured from the pixels; then a tip that fits.
+function describe(b) {
+  const [sw, sh] = dims(), c = document.createElement('canvas');
+  const k = Math.min(1, 320 / Math.max(b.w * sw, b.h * sh));
+  c.width = Math.max(8, Math.round(b.w * sw * k)); c.height = Math.max(8, Math.round(b.h * sh * k));
+  c.getContext('2d').drawImage(src, b.x * sw, b.y * sh, b.w * sw, b.h * sh, 0, 0, c.width, c.height);
+  const who = peopleIn(b), what = who ? null : thingIn(c), light = lightOf(c);
+  const noun = who?.label || what?.name;
+  const label = noun ? (light.word ? noun + ' ' + light.word : noun) : light.word ? light.alone : null;
+  return {label, tip: tipFor(light, who || (what?.animal ? {animal: true} : null), noun)};
+}
+function peopleIn(b) {
   const inside = dets.filter(d => {
     const ix = Math.max(0, Math.min(b.x + b.w, d.x + d.w) - Math.max(b.x, d.x)), iy = Math.max(0, Math.min(b.y + b.h, d.y + d.h) - Math.max(b.y, d.y));
     return ix * iy > .6 * d.w * d.h;
   });
   const faces = inside.filter(d => d.kind === 'face').length, people = inside.filter(d => d.kind === 'body').length;
   const n = ['', 'one', 'two', 'three', 'four', 'five'];
-  if (faces === 1 && people <= 1 && b.w < .5) return {label: 'portrait'};
-  if (people || faces) { const k = Math.max(people, faces); return {label: k === 1 ? 'person' : (n[k] || 'a group of') + ' people'}; }
+  if (faces === 1 && people <= 1 && b.w < .5) return {label: 'portrait', people: 1};
+  if (people || faces) { const k = Math.max(people, faces); return {label: k === 1 ? 'person' : (n[k] || 'a group of') + ' people', people: k}; }
   const subj = inside.filter(d => d.kind === 'subject' && d.c > .7);   // a wrong name is worse than none
   if (subj.length) {
     const name = subj[0].name, same = subj.filter(d => d.name === name).length;
-    return {label: same === 1 ? name : (n[same] || 'some') + ' ' + name + (name.endsWith('s') ? 'es' : name === 'sheep' ? '' : 's')};
+    return {label: same === 1 ? name : (n[same] || 'some') + ' ' + plural(name), animal: true};
   }
   return null;
+}
+const plural = w => /s$|sh$|ch$/.test(w) ? w + 'es' : /sheep|deer/.test(w) ? w : w + 's';
+// ImageNet names, cleaned up: many breeds fold into one word, and labels that read oddly are dropped
+const SKIP = /web site|jigsaw|envelope|window screen|shower curtain|book jacket|comic book|crossword|menu|monitor|screen|television|digital clock|scoreboard|packet|carton|honeycomb|chain mail|maze|velvet|wool|doormat|paper towel|toilet tissue|mosquito net|theater curtain|bubble|spotlight|matchstick|lighter|nematode|petri dish/;
+function thingIn(c) {
+  if (!clsDet) return null;
+  let res;
+  try { res = clsDet.classify(c).classifications[0].categories; } catch (e) { return null; }
+  for (const q of res) {
+    const i = q.index, name = (q.categoryName || q.displayName || '').split(',')[0].trim().toLowerCase().replace(/_/g, ' ');
+    if (!name || SKIP.test(name)) continue;
+    if (q.score < .3) return null;                       // not sure enough: say nothing rather than guess
+    if (i >= 151 && i <= 268) return {name: 'dog', animal: true};
+    if (i >= 281 && i <= 285) return {name: 'cat', animal: true};
+    if ((i >= 7 && i <= 24) || (i >= 80 && i <= 100) || (i >= 127 && i <= 146)) return {name: 'bird', animal: true};
+    return {name};
+  }
+  return null;
+}
+// the light, from the pixels: warm and low (golden), bright behind a darker middle (backlit),
+// dim, soft and even, cool, or hard and bright
+function lightOf(c) {
+  const g = c.getContext('2d'), W = c.width, H = c.height, d = g.getImageData(0, 0, W, H).data;
+  const px = []; let n = 0, L = 0, L2 = 0, R = 0, G = 0, B = 0, S = 0, mid = 0, nm = 0, rim = 0, nr = 0;
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
+    const i = (y * W + x) * 4, r = d[i], gg = d[i+1], b = d[i+2], l = .299*r + .587*gg + .114*b;
+    const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+    n++; L += l; L2 += l*l; R += r; G += gg; B += b;
+    // is this pixel orange to yellow (roughly 15–60°) and clearly coloured?
+    const warmHue = mx === r && mx > 0 && (mx - mn) / mx > .2 && (h => h > 15 && h < 60)(60 * (gg - b) / (mx - mn));
+    px.push(l, warmHue ? 1 : 0);
+    S += mx ? (mx - mn) / mx : 0;
+    const u = x / W, v = y / H;
+    if (u > .3 && u < .7 && v > .3 && v < .7) { mid += l; nm++; }
+    else if (u < .12 || u > .88 || v < .12) { rim += l; nr++; }
+  }
+  L /= n; R /= n; G /= n; B /= n; S /= n; mid /= nm || 1; rim /= nr || 1;
+  const sd = Math.sqrt(Math.max(0, L2 / n - L * L)), warm = (R - B) / 255;
+  if (L < 55) return {kind: 'dim', word: 'in low light', alone: 'low light scene'};
+  if (rim > 150 && rim > mid * 1.45) return {kind: 'back', word: 'against the light', alone: 'backlit scene'};
+  // golden light shows in the highlights: most of the brightest fifth of the picture is orange-yellow.
+  // (an orange dog or a pink wall alone doesn't count)
+  const ls = []; for (let i = 0; i < px.length; i += 2) ls.push(px[i]);
+  const cut = ls.sort((a, b) => a - b)[Math.floor(ls.length * .8)];
+  let hi = 0, hiWarm = 0; for (let i = 0; i < px.length; i += 2) if (px[i] >= cut) { hi++; hiWarm += px[i+1]; }
+  if (hiWarm / (hi || 1) > .5 && L > 60) return {kind: 'golden', word: 'in golden light', alone: 'golden light'};
+  if (warm < -.1 && S > .15) return {kind: 'cool', word: 'in cool light', alone: 'cool blue light'};
+  if (sd < 38 && L > 70 && L < 200) return {kind: 'soft', word: 'in soft light', alone: 'soft light'};
+  if (sd > 70 && L > 140) return {kind: 'hard', word: 'in bright sun', alone: 'bright sun'};
+  return {kind: '', word: ''};
+}
+function tipFor(light, who, noun) {
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  if (light.kind === 'golden') return pick(['Beautiful light, stay there', 'Golden light, take it now']);
+  if (light.kind === 'back') return pick(['Let the light glow behind it', 'Backlit, keep the sun in the corner']);
+  if (light.kind === 'dim') return pick(['Low light, hold very still', 'Brace your arms, keep it steady']);
+  if (who?.people) return who.people === 1 ? pick(['Leave a little room above the head', 'Eyes near the top third']) : pick(['Keep everyone in the frame', 'Wait for a natural moment']);
+  if (who?.animal) return pick(['Get down to its eye level', 'Wait for it to look up']);
+  if (light.kind === 'soft') return pick(['Soft even light, nice and calm', 'Gentle light, hold it there']);
+  if (light.kind === 'hard') return pick(['Strong light, look for shadows', 'Bright sun, watch the highlights']);
+  if (light.kind === 'cool') return pick(['Cool tones, keep it simple', 'Calm blue light, hold steady']);
+  return noun ? pick(['Nice shapes, hold it there', 'Clean frame, hold steady']) : 'Hold steady';
 }
 
 function analyze(v, prior) {
@@ -510,17 +584,19 @@ async function initDetectors() {
   try {
     const m = await import(MP + '/vision_bundle.mjs');
     const fs = await m.FilesetResolver.forVisionTasks(MP + '/wasm');
-    const make = async (Cls, file, opts) => {
-      for (const delegate of ['GPU', 'CPU']) {
+    const make = async (Cls, file, opts, delegates = ['GPU', 'CPU']) => {
+      for (const delegate of delegates) {
         try { return await Cls.createFromOptions(fs, {baseOptions: {modelAssetPath: new URL('models/' + file, location.href).href, delegate}, runningMode: 'IMAGE', ...opts}); }
         catch (e) { if (delegate === 'CPU') throw e; }
       }
     };
-    [faceDet, objDet] = await Promise.all([
+    [faceDet, objDet, clsDet] = await Promise.all([
       make(m.FaceDetector, 'blaze_face_short_range.tflite', {minDetectionConfidence: .5}),
-      make(m.ObjectDetector, 'efficientdet_lite0.tflite', {scoreThreshold: .4, maxResults: 6, categoryAllowlist: ['person', 'dog', 'cat', 'bird', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe', 'boat', 'bicycle', 'motorcycle']})
+      make(m.ObjectDetector, 'efficientdet_lite0.tflite', {scoreThreshold: .4, maxResults: 6, categoryAllowlist: ['person', 'dog', 'cat', 'bird', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe', 'boat', 'bicycle', 'motorcycle']}),
+      // about 1,000 everyday things (piers, umbrellas, benches, fountains…), to name the shot without AI
+      make(m.ImageClassifier, 'efficientnet_lite0.tflite', {maxResults: 5}, ['CPU']).catch(() => null)   // its int8 output breaks on the GPU; once per scan is cheap on the CPU
     ]);
-    $('hud').textContent = '';
+    if ($('hud').textContent.startsWith('Loading')) $('hud').textContent = '';
   } catch (e) {
     $('hud').textContent = 'People detection is off here';
     setTimeout(() => { $('hud').textContent = ''; }, 4000);
