@@ -61,6 +61,29 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .pill b{color:var(--acc);font-weight:600}
 .pill[aria-pressed=true]{border-color:var(--acc);color:#fff}
 #slider{width:calc(100% - 48px);margin:0 24px;accent-color:var(--acc);height:32px}
+.panel{height:176px;gap:10px}
+.rlab{text-align:center;font-size:13px;color:#cfcac2;min-height:28px;display:flex;align-items:center;justify-content:center;gap:6px}
+.rlab b{color:#fff;font-weight:600;min-width:2ch;text-align:left}
+.ruler{-webkit-appearance:none;appearance:none;display:block;width:calc(100% - 48px);margin:0 24px;height:30px;background:
+  repeating-linear-gradient(90deg,#77736c 0 1px,transparent 1px 40px) 0 50%/100% 16px no-repeat,
+  repeating-linear-gradient(90deg,#4a4740 0 1px,transparent 1px 8px) 0 50%/100% 9px no-repeat}
+.ruler::-webkit-slider-thumb{-webkit-appearance:none;width:4px;height:28px;border-radius:2px;background:var(--acc);box-shadow:0 0 0 2px #000}
+.ruler::-moz-range-thumb{width:4px;height:28px;border:0;border-radius:2px;background:var(--acc)}
+.ruler:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.chips{display:inline-flex;gap:6px}
+.chip{min-height:30px;padding:0 12px;border-radius:999px;border:0;background:#1c1c1e;color:#9b978f;font-size:13px;font-weight:600}
+.chip[aria-pressed=true]{background:#3a3a3e;color:#fff}
+.tools{gap:6px}
+.tool{flex:none;scroll-snap-align:center;width:62px;background:none;border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;color:#9b978f;font-size:11px}
+.tool span{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#1c1c1e;border:1.5px solid transparent;color:#d8d4cc}
+.tool svg{width:22px;height:22px}
+.tool.set span{color:var(--acc)}
+.tool[aria-pressed=true]{color:#fff}
+.tool[aria-pressed=true] span{border-color:#fff}
+.th{position:relative;display:block}
+.th i{position:absolute;inset:2px;display:grid;place-items:center;background:rgba(0,0,0,.45);border-radius:6px;color:#fff}
+.th i svg{width:24px;height:24px}
+.rlab.gap{visibility:hidden}
 .toggle{display:flex;align-items:center;justify-content:center;gap:12px;color:#cfcac2;cursor:pointer;min-height:44px}
 .toggle input{position:absolute;opacity:0;width:1px;height:1px}
 .toggle i{width:50px;height:30px;border-radius:999px;background:#3a3a3e;position:relative;transition:background .2s}
@@ -362,8 +385,8 @@ Choose the single best photo to take inside it.
 - The crop is ${shape} (width:height). ${wide ? 'Frame one real subject, so the crop is between about a fifth and two thirds of the view\'s width, never the whole view.' : 'It can be the whole view only if nothing tighter is better.'}
 - Don't cut through people's faces or bodies, and keep a little space around the subject.
 - Give the crop in pixels of this image: x and y of its top-left corner, then width and height.
-- label: 2 to 5 lowercase words naming what is in the shot and, when it matters, the light. Examples: "red parasols in light", "concrete tetrapods", "wooden pathway post".
-- tip: one short line of encouragement or direction for the person holding the phone, up to 7 words. Examples: "Beautiful light, stay there", "Hold the path framing".`}
+- label: 2 to 5 lowercase words naming the subject specifically, with the detail that makes it worth a photo (its state, colour or light). Examples: "lit bedside lamp", "red parasols in light", "wet cobblestone street", "sleeping tabby cat".
+- tip: one short lowercase creative direction about what the photo is about and what to emphasise, up to 8 words. Examples: "let the glow carry the frame", "keep the lines leading to the door", "wait for the steam to rise".`}
     ]}]
   });
   if (r.stop_reason === 'refusal') throw new Error('refusal');
@@ -393,9 +416,19 @@ function describe(b) {
   const k = Math.min(1, 320 / Math.max(b.w * sw, b.h * sh));
   c.width = Math.max(8, Math.round(b.w * sw * k)); c.height = Math.max(8, Math.round(b.h * sh * k));
   c.getContext('2d').drawImage(src, b.x * sw, b.y * sh, b.w * sw, b.h * sh, 0, 0, c.width, c.height);
-  const who = peopleIn(b), what = who ? null : thingIn(c), light = lightOf(c);
+  const who = peopleIn(b), what = who ? null : thingIn(c);
+  let light = lightOf(c);
   const noun = who?.label || what?.name;
-  const label = noun ? (light.word ? noun + ' ' + light.word : noun) : light.word ? light.alone : null;
+  // the shot is a bright spot in a dark scene, or a lamp that's on: call it lit
+  const sc = document.createElement('canvas'); sc.width = sc.height = 16; const sg = sc.getContext('2d');
+  sg.drawImage(src, 0, 0, 16, 16); const sd = sg.getImageData(0, 0, 16, 16).data;
+  let scene = 0; for (let i = 0; i < sd.length; i += 4) scene += .299 * sd[i] + .587 * sd[i+1] + .114 * sd[i+2]; scene /= 256;
+  sg.drawImage(c, 0, 0, 16, 16); const bd = sg.getImageData(0, 0, 16, 16).data;
+  let inBox = 0, warmB = 0; for (let i = 0; i < bd.length; i += 4) { inBox += .299 * bd[i] + .587 * bd[i+1] + .114 * bd[i+2]; warmB += bd[i] - bd[i+2]; } inBox /= 256; warmB /= 256 * 255;
+  const lampy = noun && /lamp|lantern|candle|chandelier|torch|light/.test(noun);
+  if (!who && light.kind !== 'glow' && ((scene < 100 && inBox > scene * 1.6) || (lampy && inBox > 150)))
+    light = {kind: 'glow', pre: 'lit', word: 'glowing', alone: warmB > .03 ? 'warm glow' : 'glowing light'};
+  const label = noun ? (light.pre ? light.pre + ' ' + noun : light.word ? noun + ' ' + light.word : noun) : light.word ? light.alone : null;
   return {label, tip: tipFor(light, who || (what?.animal ? {animal: true} : null), noun)};
 }
 function peopleIn(b) {
@@ -451,6 +484,10 @@ function lightOf(c) {
   }
   L /= n; R /= n; G /= n; B /= n; S /= n; mid /= nm || 1; rim /= nr || 1;
   const sd = Math.sqrt(Math.max(0, L2 / n - L * L)), warm = (R - B) / 255;
+  // a light source in a dark room (a lamp, candles, a window at night): the brightest bit is near white
+  const lsort = []; for (let i = 0; i < px.length; i += 2) lsort.push(px[i]); lsort.sort((a, b) => a - b);
+  const top = lsort[Math.floor(lsort.length * .97)], med = lsort[Math.floor(lsort.length * .5)];
+  if (L < 150 && top > 235 && top - med > 80) return {kind: 'glow', pre: 'lit', word: 'glowing', alone: warm > .03 ? 'warm glow' : 'glowing light'};
   if (L < 55) return {kind: 'dim', word: 'in low light', alone: 'low light scene'};
   if (rim > 150 && rim > mid * 1.45) return {kind: 'back', word: 'against the light', alone: 'backlit scene'};
   // golden light shows in the highlights: most of the brightest fifth of the picture is orange-yellow.
@@ -466,6 +503,7 @@ function lightOf(c) {
 }
 function tipFor(light, who, noun) {
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  if (light.kind === 'glow') return pick(['let the glow carry the frame', 'expose for the light, let the rest go dark', 'keep it warm, keep it simple', 'give the light some room to breathe']);
   if (light.kind === 'golden') return pick(['Beautiful light, stay there', 'Golden light, take it now']);
   if (light.kind === 'back') return pick(['Let the light glow behind it', 'Backlit, keep the sun in the corner']);
   if (light.kind === 'dim') return pick(['Low light, hold very still', 'Brace your arms, keep it steady']);
@@ -511,6 +549,15 @@ function analyze(v, prior) {
   const nE = norm(E), nC = norm(C);
   const S = new Float32Array(N);
   for (let i = 0; i < N; i++) S[i] = .45*nE(E[i]) + .4*nC(C[i]) + .15*Sat[i];
+  // in a dim scene a light source is the subject (a lamp, candles, a lit window): pixels near white
+  // that are clearly brighter than what's around them
+  let meanL = 0; for (const q of L) meanL += q; meanL /= N;
+  if (meanL < 115) {
+    const mL = local(L), Gl = new Float32Array(N), r2 = Math.round(rad * 1.5);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y*W + x; Gl[i] = L[i] > 185 ? Math.max(0, L[i] - mL(x, y, r2)) : 0; }
+    const nG = norm(Gl), k = .9 * Math.min(1, (115 - meanL) / 40);
+    for (let i = 0; i < N; i++) S[i] += k * nG(Gl[i]);
+  }
 
   // people, faces and pets (in this view's cell units) pull the frame towards them
   const P = dets.map(q => ({...q, x0: (q.x - v.x) / v.w * W, y0: (q.y - v.y) / v.h * H, x1: (q.x + q.w - v.x) / v.w * W, y1: (q.y + q.h - v.y) / v.h * H}));
@@ -745,7 +792,7 @@ function draw(t) {
     }
   }
   if (tag?.label && (shown && ['sizing', 'locked', 'centering'].includes(state) || state === 'framed')) drawTag(v, dpr);
-  if ((state === 'framing' || state === 'framed') && roll !== null) {   // level line
+  if (['idle', 'scanning', 'framing', 'framed'].includes(state) && roll !== null) {   // level line
     const level = Math.abs(roll) < 1.5 * Math.PI / 180, len = cv.width * .32;
     ctx.save(); ctx.translate(cv.width/2, cv.height/2); ctx.rotate(level ? 0 : -roll);
     ctx.strokeStyle = level ? '#4cd964' : '#ffd60a'; ctx.lineWidth = 2*dpr;
@@ -769,13 +816,19 @@ function drawTag(v, dpr) {
     if (py < 24 * dpr) { py = s.y + s.h + 22 * dpr; below = true; }
   }
   ctx.font = `600 ${13 * dpr}px -apple-system, system-ui, sans-serif`;
-  const tw = ctx.measureText(text).width, w = tw + 26 * dpr, h = 30 * dpr;
+  const ready = state === 'framed' ? 'Ready' : '', rw = ready ? ctx.measureText(ready).width + 21 * dpr : 0;
+  const tw = ctx.measureText(text).width, w = tw + rw + 26 * dpr, h = 30 * dpr;
   px = Math.max(w / 2 + 6 * dpr, Math.min(cv.width - w / 2 - 6 * dpr, px));
   py = Math.max(h / 2 + 6 * dpr, Math.min(cv.height - h / 2 - 60 * dpr, py));
   ctx.fillStyle = 'rgba(16,16,16,.72)';
   ctx.beginPath(); ctx.roundRect(px - w/2, py - h/2, w, h, h/2); ctx.fill();
-  ctx.fillStyle = '#ffd60a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(text, px, py + .5 * dpr);
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  const x0 = px - w / 2 + 13 * dpr;
+  ctx.fillStyle = '#fff'; ctx.fillText(text, x0, py + .5 * dpr);
+  if (ready) {                                // "lamp | Ready" once you're on the shot
+    ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(x0 + tw + 10 * dpr, py - 8 * dpr, dpr, 16 * dpr);
+    ctx.fillStyle = '#ffd60a'; ctx.fillText(ready, x0 + tw + 21 * dpr, py + .5 * dpr);
+  }
   ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
 }
 
@@ -1261,21 +1314,64 @@ $('shut').addEventListener('click', async () => {
 });
 
 /* ================= editor: Looks · Adjust · Effects · Frames ================= */
-/* looks: per-channel curves [lift, gain, gamma], contrast, saturation, vignette, grain */
+/* looks: per-channel curves [lift, gain, gamma], contrast c, saturation s, vignette v, grain gr,
+   mono (+ tone), split toning sp {sh, hi}, glow, halation hal. All scale with the look's strength. */
 const LOOKS = [
   {n: 'Natural'},
-  {n: 'Cinema', r: [0, .97, 1.06], g: [.03, .97, 1], b: [.08, .92, .94], c: .4, s: .82, v: .18},
+  {n: 'Cinema', r: [0, .97, 1.06], g: [.03, .97, 1], b: [.08, .92, .94], c: .4, s: .82, v: .18, sp: {sh: [-.02, .01, .04], hi: [.03, .01, -.02]}},
   {n: 'Golden', r: [.04, 1, .9], g: [.02, .97, .97], b: [0, .84, 1.06], c: .15, s: 1.12, v: .22},
   {n: 'Faded', r: [.13, .95, 1], g: [.12, .93, 1], b: [.11, .9, 1], s: .72, gr: .035},
   {n: 'Coast', r: [0, .93, 1.05], g: [.02, .98, 1], b: [.05, 1, .93], c: .25, s: .95},
-  {n: 'Film', r: [.03, 1, .96], g: [.06, .97, 1], b: [.07, .9, 1.03], c: .3, s: 1.05, v: .25, gr: .05},
-  {n: 'Mono', r: [.02, .98, 1], g: [.02, .98, 1], b: [.02, .98, 1], c: .45, mono: true, v: .2, gr: .04}
+  {n: 'Film', r: [.03, 1, .96], g: [.06, .97, 1], b: [.07, .9, 1.03], c: .3, s: 1.05, v: .25, gr: .05, hal: .25},
+  {n: 'Velvet', r: [.02, 1, .92], g: [0, .93, 1.05], b: [.03, .88, 1.02], c: .35, s: 1.1, v: .2, sp: {sh: [.01, -.01, .03], hi: [.04, .01, -.03]}},
+  {n: 'Harbor', r: [0, .95, 1.04], g: [.02, .98, 1], b: [.06, .97, .95], c: .3, s: .88, sp: {sh: [-.04, .01, .05], hi: [.03, .01, -.02]}},
+  {n: 'Matte', r: [.1, .95, 1], g: [.09, .95, 1], b: [.1, .94, 1], c: .1, s: .85},
+  {n: 'Saffron', r: [.04, 1, .86], g: [.03, .98, .93], b: [0, .78, 1.1], c: .2, s: 1.15, hal: .2},
+  {n: 'Polar', r: [.02, .94, 1.05], g: [.03, .99, 1], b: [.07, 1, .9], c: .15, s: .78},
+  {n: 'Dune', r: [.06, .98, .95], g: [.05, .95, .98], b: [.04, .86, 1.02], c: .2, s: .68, gr: .03},
+  {n: 'Bloom', r: [.06, 1, .9], g: [.05, 1, .92], b: [.06, .98, .93], c: .05, s: .9, glow: .45},
+  {n: 'Mono', r: [.02, .98, 1], g: [.02, .98, 1], b: [.02, .98, 1], c: .45, mono: true, v: .2, gr: .04},
+  {n: 'Noir', r: [0, 1, 1.15], g: [0, 1, 1.15], b: [0, 1, 1.15], c: .8, mono: true, v: .4, gr: .05},
+  {n: 'Pewter', r: [.09, .92, 1], g: [.09, .92, 1], b: [.09, .92, 1], c: .2, mono: true, tone: [.97, 1, 1.05], gr: .03},
+  {n: 'Sepia', r: [.05, .97, 1], g: [.05, .97, 1], b: [.05, .97, 1], c: .3, mono: true, tone: [1.08, .98, .8], v: .25, gr: .04}
 ];
-const ADJUST = [['exposure', 'Exposure'], ['contrast', 'Contrast'], ['saturation', 'Saturation'], ['warmth', 'Warmth'], ['fade', 'Fade']];
-const EFFECTS = [['grain', 'Grain'], ['vignette', 'Vignette'], ['leak', 'Light leak']];
-const FRAMES = [['none', 'None'], ['thin', 'Thin'], ['white', 'White'], ['paper', 'Paper'], ['specs', 'Specs'], ['negative', 'Negative'], ['black', 'Black'], ['instant', 'Instant']];
-const fresh = () => ({look: 0, adj: {exposure: 0, contrast: 0, saturation: 0, warmth: 0, fade: 0}, fx: {grain: 0, vignette: 0, leak: 0}, frame: 'none', date: false});
-let ed = null, hist = [], fut = [], tab = 'looks', param = {adjust: 'exposure', effects: 'grain'};
+const I = {   // small line icons, 24×24
+  exposure: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  warmth: '<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/>',
+  tint: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  contrast: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
+  highlights: '<path d="M4 18h16M7 14a5 5 0 0 1 10 0M12 4v3M5 8l2 2M19 8l-2 2"/>',
+  shadows: '<path d="M4 18h16M7 14a5 5 0 0 1 10 0"/><path d="M8 10l8 8M11 9l7 7" opacity=".6"/>',
+  whites: '<circle cx="12" cy="12" r="7"/>',
+  blacks: '<circle cx="12" cy="12" r="7" fill="currentColor"/>',
+  saturation: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M12 8v12a6 6 0 0 0 6-6c0-2-1.5-4.5-3-6.5" fill="currentColor"/>',
+  vibrance: '<circle cx="12" cy="8" r="3.5"/><circle cx="8" cy="14" r="3.5"/><circle cx="16" cy="14" r="3.5"/>',
+  fade: '<path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 9a4.5 4.5 0 0 1 0 9z"/>',
+  grading: '<circle cx="12" cy="12" r="8"/><circle cx="15" cy="9" r="2" fill="currentColor"/>',
+  sharpen: '<path d="M12 4l8 15H4z"/>',
+  grain: '<g fill="currentColor"><circle cx="7" cy="7" r="1.4"/><circle cx="12" cy="7" r="1.4"/><circle cx="17" cy="7" r="1.4"/><circle cx="7" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="17" cy="12" r="1.4"/><circle cx="7" cy="17" r="1.4"/><circle cx="12" cy="17" r="1.4"/><circle cx="17" cy="17" r="1.4"/></g>',
+  motion: '<path d="M4 9h14l-3-3M20 15H6l3 3"/>',
+  leak: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+  scratches: '<path d="M5 19L19 5M9 20l3-3M14 8l4-4"/>',
+  halation: '<path d="M12 3c3 4 5 6.5 5 10a5 5 0 0 1-10 0c0-3.5 2-6 5-10z"/><path d="M12 12c1 1.5 2 2.5 2 3.5a2 2 0 0 1-4 0c0-1 1-2 2-3.5z"/>',
+  dust: '<g fill="currentColor"><circle cx="6" cy="8" r="1"/><circle cx="14" cy="5" r="1.4"/><circle cx="18" cy="13" r="1"/><circle cx="9" cy="16" r="1.6"/><circle cx="15" cy="19" r="1"/></g><path d="M5 18c2-1 3 1 5 0"/>',
+  glow: '<path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6z"/><path d="M18 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
+  fringe: '<circle cx="10" cy="12" r="6"/><circle cx="14" cy="12" r="6" opacity=".6"/>',
+  vignette: '<rect x="3" y="5" width="18" height="14" rx="2"/><ellipse cx="12" cy="12" rx="5.5" ry="4"/>'
+};
+// [key, name, min, max]
+const ADJUST = [['exposure', 'Exposure', -100, 100], ['warmth', 'Warmth', -100, 100], ['tint', 'Tint', -100, 100], ['contrast', 'Contrast', -100, 100],
+  ['highlights', 'Highlights', -100, 100], ['shadows', 'Shadows', -100, 100], ['whites', 'Whites', -100, 100], ['blacks', 'Blacks', -100, 100],
+  ['saturation', 'Saturation', -100, 100], ['vibrance', 'Vibrance', -100, 100], ['fade', 'Fade', 0, 100], ['grading', 'Grading', -100, 100], ['sharpen', 'Sharpen', 0, 100]];
+const EFFECTS = [['grain', 'Grain', 0, 100], ['motion', 'Motion', 0, 100], ['leak', 'Light leak', 0, 100], ['scratches', 'Scratches', 0, 100],
+  ['halation', 'Halation', 0, 100], ['dust', 'Dust', 0, 100], ['glow', 'Glow', 0, 100], ['fringe', 'Fringe', 0, 100], ['vignette', 'Vignette', 0, 100]];
+const SUB = {grainSize: ['grainSize', 'Size', 0, 100]};   // second slider under Grain
+const FRAMES = [['none', 'Original'], ['thin', 'Plain'], ['white', 'White'], ['paper', 'Paper'], ['specs', 'Specs'], ['negative', 'Negative'], ['black', 'Black'], ['instant', 'Instant'], ['film', 'Film']];
+const fresh = () => ({look: 0, amt: 100,
+  adj: Object.fromEntries(ADJUST.map(([k]) => [k, 0])),
+  fx: {...Object.fromEntries(EFFECTS.map(([k]) => [k, 0])), grainSize: 30},
+  frame: 'none', date: false});
+let ed = null, hist = [], fut = [], tab = 'looks', param = {adjust: 'exposure', effects: 'grain'}, lookOpen = false;
 
 function scaled(src, maxSide) {
   const k = Math.min(1, maxSide / Math.max(src.width, src.height));
@@ -1283,50 +1379,147 @@ function scaled(src, maxSide) {
   c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
   return c;
 }
-function lut([lift, gain, gamma] = [0, 1, 1], c = 0) {
-  const t = new Float32Array(256);
-  for (let i = 0; i < 256; i++) {
-    let x = Math.pow(i / 255, gamma);
-    x = x * (1 - c) + c * x * x * (3 - 2 * x);
-    t[i] = lift + (gain - lift) * x;
-  }
-  return t;
+// a soft blur that works in every browser: shrink, then stretch back up (twice, so it's smooth)
+function blurred(src, k) {
+  const w = src.width, h = src.height, s1 = Math.max(1, Math.round(w / k)), t1 = Math.max(1, Math.round(h / k));
+  const a = document.createElement('canvas'); a.width = Math.max(1, s1 * 2); a.height = Math.max(1, t1 * 2);
+  const b = document.createElement('canvas'); b.width = s1; b.height = t1;
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  for (const [c, f] of [[a, src], [b, a], [out, b]]) { const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(f, 0, 0, c.width, c.height); }
+  return out.getContext('2d').getImageData(0, 0, w, h).data;
 }
-/* one pass over the pixels: look curves + adjustments + grain/vignette */
+// the same random numbers every time for a photo, so grain and dust don't jump while you drag
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* one tone curve per channel: the look (mixed by strength), exposure, contrast, tones, fade, colour balance */
+function curves(L, a, amt) {
+  const ex = Math.pow(2, a.exposure / 100), con = a.contrast / 100, fade = a.fade / 100 * .18;
+  const hl = a.highlights / 100, sh = a.shadows / 100, wh = a.whites / 100, bk = a.blacks / 100;
+  const warm = a.warmth / 100 * .08, tint = a.tint / 100 * .06;
+  const make = (base = [0, 1, 1], off) => {
+    const [lift, gain, gamma] = base, c = L.c || 0, o = new Uint8ClampedArray(256);
+    for (let i = 0; i < 256; i++) {
+      const x0 = i / 255;
+      let x = Math.pow(x0, gamma); x = x * (1 - c) + c * x * x * (3 - 2 * x); x = lift + (gain - lift) * x;
+      let v = x0 + (x - x0) * amt;                               // strength of the look
+      v *= ex;
+      const t = v < 0 ? 0 : v > 1 ? 1 : v;                     // shadows, highlights, blacks, whites
+      v += .2 * sh * t * (1 - t) * (1 - t) * 6.75 + .2 * hl * t * t * (1 - t) * 6.75 + .12 * bk * (1 - t) ** 3 + .12 * wh * t ** 3;
+      v = (v - .5) * (1 + con) + .5;
+      v = fade + v * (1 - fade) + off;
+      o[i] = v * 255;
+    }
+    return o;
+  };
+  return [make(L.r, warm + tint * .5), make(L.g, -tint), make(L.b, -warm + tint * .5)];
+}
+
 function develop(src, st) {
   const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
   const g = c.getContext('2d'); g.drawImage(src, 0, 0);
-  const L = LOOKS[st.look], a = st.adj, f = st.fx, w = c.width, h = c.height;
-  const ex = Math.pow(2, a.exposure / 100), con = a.contrast / 100, fade = a.fade / 100 * .18, warm = a.warmth / 100 * .08;
-  const ch = (base, off) => { const t = lut(base, L.c || 0), o = new Uint8ClampedArray(256);
-    for (let i = 0; i < 256; i++) { let v = t[i] * ex; v = (v - .5) * (1 + con) + .5; v = fade + v * (1 - fade) + off; o[i] = v * 255; }
-    return o; };
-  const R = ch(L.r, warm), G = ch(L.g, 0), B = ch(L.b, -warm);
-  const sat = (L.s ?? 1) * (1 + a.saturation / 100), vig = (L.v || 0) + f.vignette / 100 * .7, gr = ((L.gr || 0) + f.grain / 100 * .14) * 255;
-  const plain = L.n === 'Natural' && !a.exposure && !a.contrast && !a.saturation && !a.warmth && !a.fade && !f.grain && !f.vignette;
-  if (!plain) {
+  const L = LOOKS[st.look], a = st.adj, f = st.fx, w = c.width, h = c.height, amt = L.n === 'Natural' ? 0 : st.amt / 100;
+  const u = Math.max(w, h) / 1000, R0 = rng(lastShot?.seed || 7);
+  const [R, G, B] = curves(L, a, amt);
+  const sat = 1 + ((L.s ?? 1) - 1) * amt + a.saturation / 100, vib = a.vibrance / 100;
+  const vig = (L.v || 0) * amt + f.vignette / 100 * .7, mono = L.mono ? amt : 0, tone = L.tone;
+  const grade = a.grading / 100, sp = L.sp;
+  const hal = (L.hal || 0) * amt + f.halation / 100, glow = (L.glow || 0) * amt + f.glow / 100, sharp = a.sharpen / 100;
+  const touched = amt || ADJUST.some(([k]) => a[k]) || vig || hal || glow;
+  if (touched) {
     const im = g.getImageData(0, 0, w, h), d = im.data;
+    const big = hal || glow ? blurred(src, Math.max(8, Math.round(Math.max(w, h) / 40))) : null;
+    const small = sharp ? blurred(src, 2) : null;
     for (let y = 0, i = 0; y < h; y++) {
       const dy = (y / h - .5) * 2;
       for (let x = 0; x < w; x++, i += 4) {
-        let r = R[d[i]], gg = G[d[i+1]], b = B[d[i+2]];
+        let r0 = d[i], g0 = d[i+1], b0 = d[i+2];
+        if (small) { r0 += (r0 - small[i]) * sharp * 1.6; g0 += (g0 - small[i+1]) * sharp * 1.6; b0 += (b0 - small[i+2]) * sharp * 1.6;
+          r0 = r0 < 0 ? 0 : r0 > 255 ? 255 : r0 | 0; g0 = g0 < 0 ? 0 : g0 > 255 ? 255 : g0 | 0; b0 = b0 < 0 ? 0 : b0 > 255 ? 255 : b0 | 0; }
+        let r = R[r0], gg = G[g0], b = B[b0];
         const l = .299 * r + .587 * gg + .114 * b;
-        if (L.mono) r = gg = b = l;
-        else if (sat !== 1) { r = l + (r - l) * sat; gg = l + (gg - l) * sat; b = l + (b - l) * sat; }
+        if (mono) {
+          let mr = l, mg = l, mb = l; if (tone) { mr = l * tone[0]; mg = l * tone[1]; mb = l * tone[2]; }
+          r += (mr - r) * mono; gg += (mg - gg) * mono; b += (mb - b) * mono;
+        }
+        if (sat !== 1) { r = l + (r - l) * sat; gg = l + (gg - l) * sat; b = l + (b - l) * sat; }
+        if (vib) {
+          const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), s = mx ? (mx - mn) / mx : 0, k = 1 + vib * (1 - s) * 1.2;
+          r = l + (r - l) * k; gg = l + (gg - l) * k; b = l + (b - l) * k;
+        }
+        if (grade || sp) {                                  // split toning: shadows one way, highlights the other
+          const t = l / 255, ws = (1 - t) * (1 - t), wh = t * t;
+          if (grade) { r += grade * (wh * 22 - ws * 14); gg += grade * (wh * 6 + ws * 3); b += grade * (ws * 22 - wh * 18); }
+          if (sp) { r += amt * 255 * (sp.sh[0] * ws + sp.hi[0] * wh); gg += amt * 255 * (sp.sh[1] * ws + sp.hi[1] * wh); b += amt * 255 * (sp.sh[2] * ws + sp.hi[2] * wh); }
+        }
+        if (big) {                                          // light spilling round the bright parts
+          const bl = (.299 * big[i] + .587 * big[i+1] + .114 * big[i+2]) / 255, q = bl > .55 ? ((bl - .55) / .45) ** 2 : 0;
+          if (q) {
+            if (hal) { r += q * hal * 150; gg += q * hal * 35; b += q * hal * 10; }
+            if (glow) { const k = q * glow * .85; r += (255 - r) * k; gg += (255 - gg) * k; b += (255 - b) * k; }
+          }
+        }
         let k = 1;
         if (vig) { const dx = (x / w - .5) * 2; k = 1 - vig * (dx * dx + dy * dy) / 2; }
-        const n = gr ? (Math.random() - .5) * gr : 0;
-        d[i] = r * k + n; d[i+1] = gg * k + n; d[i+2] = b * k + n;
+        d[i] = r * k; d[i+1] = gg * k; d[i+2] = b * k;
       }
     }
     g.putImageData(im, 0, 0);
   }
-  if (f.leak) {                                     // warm light leak from the top-left corner
+  if (f.fringe) {                                           // colour fringing: red and blue drift apart towards the edges
+    const im = g.getImageData(0, 0, w, h), d = im.data, s = new Uint8ClampedArray(d), k = f.fringe / 100 * .008, cx = w / 2, cy = h / 2;
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+      const xr = Math.round(cx + (x - cx) * (1 - k)), yr = Math.round(cy + (y - cy) * (1 - k));
+      const xb = Math.round(cx + (x - cx) * (1 + k)), yb = Math.round(cy + (y - cy) * (1 + k));
+      if (xr >= 0 && xr < w && yr >= 0 && yr < h) d[i] = s[(yr * w + xr) * 4];
+      if (xb >= 0 && xb < w && yb >= 0 && yb < h) d[i+2] = s[(yb * w + xb) * 4 + 2];
+    }
+    g.putImageData(im, 0, 0);
+  }
+  if (f.motion) {                                           // sideways motion blur: an average of shifted copies
+    const copy = document.createElement('canvas'); copy.width = w; copy.height = h; copy.getContext('2d').drawImage(c, 0, 0);
+    const off = w * .035 * f.motion / 100, n = 10;
+    for (let j = 1; j <= n; j++) { g.globalAlpha = 1 / (j + 1); g.drawImage(copy, -off + 2 * off * j / n, 0); }
+    g.globalAlpha = 1;
+  }
+  if (f.leak) {                                             // warm light leak from the top-left corner
     const rg = g.createRadialGradient(0, 0, 0, 0, 0, Math.max(w, h) * .8);
     rg.addColorStop(0, `rgba(255,120,40,${.65 * f.leak / 100})`); rg.addColorStop(.5, `rgba(255,70,30,${.25 * f.leak / 100})`); rg.addColorStop(1, 'rgba(255,60,20,0)');
     g.globalCompositeOperation = 'screen'; g.fillStyle = rg; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
   }
-  if (st.date) {                                    // film-camera date stamp
+  if (f.scratches) {                                        // long thin scratches down the film
+    const r = rng((lastShot?.seed || 7) + 11), n = Math.round(1 + f.scratches / 100 * 9);
+    g.lineCap = 'round';
+    for (let j = 0; j < n; j++) {
+      let x = r() * w; const y0 = r() * h * .4, y1 = h * (.5 + r() * .5), light = r() < .7;
+      g.strokeStyle = light ? `rgba(255,255,250,${.18 + .35 * r() * f.scratches / 100})` : `rgba(0,0,0,${.2 + .3 * r()})`;
+      g.lineWidth = Math.max(.6, u * (.6 + r() * 1.2));
+      g.beginPath(); g.moveTo(x, y0);
+      for (let y = y0; y < y1; y += h / 20) { x += (r() - .5) * u * 3; g.lineTo(x, y); }
+      g.stroke();
+    }
+  }
+  if (f.dust) {                                             // specks and a few hairs
+    const r = rng((lastShot?.seed || 7) + 23), n = Math.round(f.dust / 100 * 160);
+    for (let j = 0; j < n; j++) {
+      g.fillStyle = r() < .65 ? `rgba(255,255,250,${.35 + .5 * r()})` : `rgba(0,0,0,${.35 + .4 * r()})`;
+      g.beginPath(); g.arc(r() * w, r() * h, u * (.6 + r() * r() * 3.5), 0, 7); g.fill();
+    }
+    g.lineWidth = Math.max(.6, u * .8); g.strokeStyle = 'rgba(255,255,250,.45)';
+    for (let j = 0; j < Math.round(f.dust / 25); j++) {
+      const x = r() * w, y = r() * h, s = u * (20 + r() * 40);
+      g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + s * (r() - .5), y + s * r(), x + s * (r() - .5), y + s * r(), x + s * (r() - .5), y + s); g.stroke();
+    }
+  }
+  const grain = f.grain / 100 + (L.gr || 0) * amt * 5;
+  if (grain) {                                              // film grain: soft noise, bigger with Size
+    const cell = 1 + f.grainSize / 100 * 3 * Math.max(1, u), nw = Math.max(1, Math.round(w / cell)), nh = Math.max(1, Math.round(h / cell));
+    const nc = document.createElement('canvas'); nc.width = nw; nc.height = nh;
+    const ng = nc.getContext('2d'), nd = ng.createImageData(nw, nh), r = R0, amp = Math.min(1, grain) * 55;
+    for (let j = 0; j < nd.data.length; j += 4) { const v = 128 + (r() + r() + r() - 1.5) * amp; nd.data[j] = nd.data[j+1] = nd.data[j+2] = v; nd.data[j+3] = 255; }
+    ng.putImageData(nd, 0, 0);
+    g.globalCompositeOperation = 'overlay'; g.imageSmoothingEnabled = true; g.drawImage(nc, 0, 0, w, h); g.globalCompositeOperation = 'source-over';
+  }
+  if (st.date) {                                            // film-camera date stamp
     const t = lastShot.when, p = v => String(v).padStart(2, '0'), fs = Math.round(w * .042);
     g.font = `600 ${fs}px "Courier New", monospace`; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
     g.fillStyle = '#ff8a1f'; g.shadowColor = 'rgba(255,90,0,.7)'; g.shadowBlur = fs * .45;
@@ -1340,7 +1533,7 @@ function frameIt(img, kind, info) {
   if (kind === 'none') return img;
   const W = img.width, H = img.height, u = Math.max(W, H) / 100;
   const P = {thin: [1.6, 1.6, '#ffffff'], white: [5, 5, '#ffffff'], paper: [6, 6, '#f1ebdf'], specs: [4, 13, '#ffffff'],
-             negative: [4, 11, '#16120f'], black: [5, 5, '#0b0b0b'], instant: [5.5, 21, '#f8f6f1']}[kind];
+             negative: [4, 11, '#16120f'], black: [5, 5, '#0b0b0b'], instant: [5.5, 21, '#f8f6f1'], film: [1.6, 1.6, '#050505']}[kind];
   const side = Math.round(P[0] * u), top = kind === 'negative' ? Math.round(11 * u) : side, bottom = Math.round(P[1] * u);
   const c = document.createElement('canvas'); c.width = W + side * 2; c.height = H + top + bottom;
   const g = c.getContext('2d');
@@ -1350,6 +1543,16 @@ function frameIt(img, kind, info) {
     for (let i = 0; i < 900; i++) g.fillRect(Math.random() * c.width, Math.random() * c.height, u * .25, u * .25);
   }
   g.drawImage(img, side, top);
+  if (kind === 'film') {                            // a film scan: rough black edge biting into the picture, a notch at the top
+    const r = rng((lastShot?.seed || 7) + 41), x0 = side, y0 = top, x1 = side + W, y1 = top + H, e = u * .9;
+    g.fillStyle = '#050505';
+    const edge = (len, put) => { let t = 0; while (t < len) { const s = u * (.4 + r() * 2.2), d = e * (.2 + r()); put(t, s, d); t += s; } };
+    edge(W, (t, s, d) => { g.fillRect(x0 + t, y0, s, d); g.fillRect(x0 + t, y1 - d, s, d); });
+    edge(H, (t, s, d) => { g.fillRect(x0, y0 + t, d, s); g.fillRect(x1 - d, y0 + t, d, s); });
+    g.beginPath(); g.moveTo(c.width / 2 - u * 1.2, y0); g.lineTo(c.width / 2, y0 + u * 1.3); g.lineTo(c.width / 2 + u * 1.2, y0); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = Math.max(1, u * .15);
+    g.strokeRect(u * .45, u * .45, c.width - u * .9, c.height - u * .9);
+  }
   if (kind === 'negative') {                        // sprocket holes and edge print
     g.fillStyle = '#d9d2c7';
     const hw = 3.2 * u, hh = 4.4 * u, gap = 7 * u;
@@ -1384,43 +1587,59 @@ function finished(maxSide) {
 
 /* ---------- editor UI ---------- */
 let paintQueued = false;
+const isDirty = () => { const f = fresh(); return {looks: ed.look !== 0, adjust: ADJUST.some(([k]) => ed.adj[k] !== f.adj[k]),
+  effects: EFFECTS.some(([k]) => ed.fx[k] !== f.fx[k]), frames: ed.frame !== 'none' || ed.date}; };
 function paint() {
   if (paintQueued) return; paintQueued = true;
   requestAnimationFrame(() => {
     paintQueued = false;
     const out = finished(1100), c = $('rvc');
     c.width = out.width; c.height = out.height; c.getContext('2d').drawImage(out, 0, 0);
-    const f = fresh();
-    const dirty = {looks: ed.look !== 0, adjust: ADJUST.some(([k]) => ed.adj[k]), effects: EFFECTS.some(([k]) => ed.fx[k]), frames: ed.frame !== 'none' || ed.date};
+    const dirty = isDirty();
     for (const b of $('tabs').children) { b.setAttribute('aria-selected', b.dataset.t === tab); b.classList.toggle('dot', dirty[b.dataset.t]); }
     $('undo').disabled = !hist.length; $('redo').disabled = !fut.length;
   });
 }
 function commit() { hist.push(JSON.stringify(ed)); if (hist.length > 60) hist.shift(); fut = []; }
+const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k] || ''}</svg>`;
+// a ruler slider with its name and value above it
+function ruler(name, key, min, max, val, pre = '') {
+  return `<div class="rlab">${pre}<span>${name}</span> <b>${val > 0 && min < 0 ? '+' : ''}${val}</b></div>
+    <input type="range" class="ruler" id="slider" data-k="${key}" min="${min}" max="${max}" step="1" value="${val}" aria-label="${name}">`;
+}
+let tiles = null;   // look thumbnails, made once per photo
 function panel() {
   const P = $('panel');
   if (tab === 'looks') {
-    const tiny = scaled(lastShot.canvas, 120);
-    P.innerHTML = `<div class="strip">${LOOKS.map((L, i) => `<button type="button" class="tile" data-look="${i}" aria-pressed="${ed.look === i}"><canvas></canvas><span>${L.n}</span></button>`).join('')}</div>`;
-    P.querySelectorAll('canvas').forEach((cc, i) => { const t = develop(tiny, {...fresh(), look: i}); cc.width = t.width; cc.height = t.height; cc.getContext('2d').drawImage(t, 0, 0); });
+    const L = LOOKS[ed.look], open = lookOpen && ed.look !== 0;
+    P.innerHTML = `${open ? ruler(L.n + ' strength', 'amt', 0, 100, ed.amt) : '<div class="rlab gap"></div>'}
+      <div class="strip">${LOOKS.map((q, i) => `<button type="button" class="tile" data-look="${i}" aria-pressed="${ed.look === i}" aria-label="${q.n}${ed.look === i && i ? ', tap again for strength' : ''}"><span class="th"><canvas></canvas>${ed.look === i && i ? `<i>${icon('sliders')}</i>` : ''}</span><span>${q.n}</span></button>`).join('')}</div>`;
+    if (!tiles || tiles.shot !== lastShot) {
+      const tiny = scaled(lastShot.canvas, 140);
+      tiles = {shot: lastShot, c: LOOKS.map((q, i) => develop(tiny, {...fresh(), look: i}))};
+    }
+    P.querySelectorAll('.tile canvas').forEach((cc, i) => { const t = tiles.c[i]; cc.width = t.width; cc.height = t.height; cc.getContext('2d').drawImage(t, 0, 0); });
   } else if (tab === 'adjust' || tab === 'effects') {
-    const list = tab === 'adjust' ? ADJUST : EFFECTS, store = tab === 'adjust' ? ed.adj : ed.fx, k = param[tab];
-    const min = tab === 'adjust' ? -100 : 0;
-    P.innerHTML = `<div class="strip">${list.map(([key, n]) => `<button type="button" class="pill" data-p="${key}" aria-pressed="${key === k}">${n}${store[key] ? ` <b>${store[key] > 0 && min ? '+' : ''}${store[key]}</b>` : ''}</button>`).join('')}</div>
-      <input type="range" id="slider" min="${min}" max="100" step="1" value="${store[k]}" aria-label="${list.find(q => q[0] === k)[1]}">`;
+    const list = tab === 'adjust' ? ADJUST : EFFECTS, store = tab === 'adjust' ? ed.adj : ed.fx, f = fresh(), def = tab === 'adjust' ? f.adj : f.fx;
+    const k = param[tab], [key, name, min, max] = SUB[k] || list.find(q => q[0] === k);
+    // Grain has a second slider for the size of the grain
+    const chips = (k === 'grain' || k === 'grainSize') ? `<span class="chips"><button type="button" class="chip" data-p="grain" aria-pressed="${k === 'grain'}">Grain ${ed.fx.grain}</button><button type="button" class="chip" data-p="grainSize" aria-pressed="${k === 'grainSize'}">Size ${ed.fx.grainSize}</button></span>` : '';
+    P.innerHTML = (chips ? `<div class="rlab">${chips}</div><input type="range" class="ruler" id="slider" data-k="${key}" min="${min}" max="${max}" step="1" value="${store[key]}" aria-label="${name}">` : ruler(name, key, min, max, store[key])) +
+      `<div class="strip tools">${list.map(([q, n]) => `<button type="button" class="tool${store[q] !== def[q] ? ' set' : ''}" data-p="${q}" aria-pressed="${q === k || (q === 'grain' && k === 'grainSize')}"><span>${icon(q)}</span>${n}</button>`).join('')}</div>`;
   } else {
     const tile = document.createElement('canvas'); tile.width = 60; tile.height = 75;
     const tg = tile.getContext('2d'); tg.fillStyle = '#4a4a52'; tg.fillRect(0, 0, 60, 75);
-    P.innerHTML = `<div class="strip">${FRAMES.map(([k, n]) => `<button type="button" class="tile frame" data-frame="${k}" aria-pressed="${ed.frame === k}"><canvas></canvas><span>${n}</span></button>`).join('')}</div>
+    P.innerHTML = `<div class="strip">${FRAMES.map(([k, n]) => `<button type="button" class="tile frame" data-frame="${k}" aria-pressed="${ed.frame === k}"><span class="th"><canvas></canvas></span><span>${n}</span></button>`).join('')}</div>
       <label class="toggle"><span>Date stamp</span><input type="checkbox" id="datestamp" ${ed.date ? 'checked' : ''}><i></i></label>`;
     P.querySelectorAll('canvas').forEach((cc, i) => { const t = frameIt(tile, FRAMES[i][0], {line: '', device: ''}); cc.width = t.width; cc.height = t.height; cc.getContext('2d').drawImage(t, 0, 0); });
   }
   P.querySelector('.strip [aria-pressed=true]')?.scrollIntoView({block: 'nearest', inline: 'center'});
 }
+I.sliders = '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>';
 function openEditor() {
   if (!lastShot) return;
-  if (!lastShot.ed) { shotCount++; lastShot.ed = fresh(); }
-  ed = lastShot.ed; hist = []; fut = []; tab = 'looks';
+  if (!lastShot.ed) { shotCount++; lastShot.ed = fresh(); lastShot.seed = lastShot.seed || (Math.random() * 1e9) | 0; }
+  ed = lastShot.ed; hist = []; fut = []; tab = 'looks'; lookOpen = false;
   $('rmsg').textContent = '';
   $('review').classList.add('on');
   panel(); paint();
@@ -1428,21 +1647,35 @@ function openEditor() {
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; panel(); paint(); });
 $('panel').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.look) { commit(); ed.look = +b.dataset.look; }
+  if (b.dataset.look) {
+    const i = +b.dataset.look;
+    if (i === ed.look) lookOpen = !lookOpen;              // tap the chosen look again for its strength
+    else { commit(); ed.look = i; ed.amt = 100; lookOpen = false; }
+  }
   else if (b.dataset.frame) { commit(); ed.frame = b.dataset.frame; }
   else if (b.dataset.p) { param[tab] = b.dataset.p; }
   panel(); paint();
 });
+const storeFor = k => k === 'amt' ? null : (k in ed.adj ? ed.adj : ed.fx);
 let sliding = false;
 $('panel').addEventListener('input', e => {
   if (e.target.id === 'slider') {
     if (!sliding) { commit(); sliding = true; }
-    (tab === 'adjust' ? ed.adj : ed.fx)[param[tab]] = +e.target.value; paint();
+    const k = e.target.dataset.k, v = +e.target.value;
+    if (k === 'amt') ed.amt = v; else storeFor(k)[k] = v;
+    const lab = $('panel').querySelector('.rlab b'); if (lab) lab.textContent = (v > 0 && +e.target.min < 0 ? '+' : '') + v;
+    const chip = $('panel').querySelector(`.chip[data-p="${k}"]`); if (chip) chip.textContent = (k === 'grain' ? 'Grain ' : 'Size ') + v;
+    paint();
   }
   if (e.target.id === 'datestamp') { commit(); ed.date = e.target.checked; paint(); }
 });
 $('panel').addEventListener('change', e => { if (e.target.id === 'slider') { sliding = false; panel(); } });
-$('panel').addEventListener('dblclick', e => { if (e.target.id === 'slider') { commit(); (tab === 'adjust' ? ed.adj : ed.fx)[param[tab]] = 0; panel(); paint(); } });
+$('panel').addEventListener('dblclick', e => {                // double-tap a slider to reset it
+  if (e.target.id !== 'slider') return;
+  const k = e.target.dataset.k, f = fresh(); commit();
+  if (k === 'amt') ed.amt = 100; else storeFor(k)[k] = k in f.adj ? f.adj[k] : f.fx[k];
+  panel(); paint();
+});
 $('undo').addEventListener('click', () => { if (!hist.length) return; fut.push(JSON.stringify(ed)); Object.assign(ed, JSON.parse(hist.pop())); panel(); paint(); });
 $('redo').addEventListener('click', () => { if (!fut.length) return; hist.push(JSON.stringify(ed)); Object.assign(ed, JSON.parse(fut.pop())); panel(); paint(); });
 $('cancel').addEventListener('click', () => { lastShot.ed = null; $('review').classList.remove('on'); });
