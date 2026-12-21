@@ -77,7 +77,10 @@ const an = document.createElement('canvas'), actx = an.getContext('2d', {willRea
 const ASPECTS = [['3:4', 3/4], ['4:5', 4/5], ['1:1', 1], ['9:16', 9/16], ['4:3', 4/3]];
 let aspect = 3/4, src = null, live = false, stream = null;
 let box = null;      // smoothed target crop, normalised 0..1 in source space
-let lastAn = 0;
+let target = null;   // where the search wants the frame (box eases toward it)
+let lastAn = 0, lastT = 0, lastTip = 0;
+const tk = document.createElement('canvas'), tctx = tk.getContext('2d', {willReadFrequently: true});
+let prevL = null;
 
 /* ---------- aspect chips ---------- */
 $('aspects').innerHTML = ASPECTS.map(([n], i) =>
@@ -86,7 +89,7 @@ $('aspects').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   aspect = ASPECTS[b.dataset.i][1];
   for (const c of $('aspects').children) c.setAttribute('aria-pressed', c === b);
-  box = null; if (!live) analyze();
+  box = target = null; if (!live) analyze();
 });
 
 /* ---------- saliency + best-crop search ---------- */
@@ -129,31 +132,44 @@ function analyze() {
   // thirds-weighted search over candidate crops
   const SI = integral(S, W, H), total = rectSum(SI, W, 0, 0, W, H) || 1;
   const pixAspect = aspect * (W / sw) / (H / sh); // keep aspect true in cell units
-  let best = null;
-  for (const s of [.38, .46, .55, .64, .74, .85]) {
-    let ch = Math.round(H * s), cw = Math.round(ch * pixAspect);
-    if (cw > W * .95) { cw = Math.round(W * .95); ch = Math.round(cw / pixAspect); }
-    if (cw < 6 || ch < 6) continue;
-    for (let y0 = 0; y0 + ch <= H; y0 += 2) for (let x0 = 0; x0 + cw <= W; x0 += 2) {
+  const scoreAt = (x0, y0, cw, ch, s) => {
       let tw = 0, ww = 0;
       for (let y = y0; y < y0 + ch; y += 2) for (let x = x0; x < x0 + cw; x += 2) {
         const u = (x - x0) / cw, v = (y - y0) / ch;
         const du = Math.min(Math.abs(u - 1/3), Math.abs(u - 2/3)), dv = Math.min(Math.abs(v - 1/3), Math.abs(v - 2/3));
-        const w = .3 + Math.exp(-(du*du + dv*dv) / .02) - .25 * Math.min(1, Math.hypot(u - .5, v - .5) * 2.4 > 1 ? 1 : 0);
+        const w = .3 + Math.exp(-(du*du + dv*dv) / .02);
         tw += S[y*W + x] * w; ww += w;
       }
       const dens = tw / ww;
       const kept = rectSum(SI, W, x0, y0, x0 + cw, y0 + ch) / total;
       const edge = (rectSum(SI, W, x0, y0, x0+cw, y0+1) + rectSum(SI, W, x0, y0+ch-1, x0+cw, y0+ch) +
                     rectSum(SI, W, x0, y0, x0+1, y0+ch) + rectSum(SI, W, x0+cw-1, y0, x0+cw, y0+ch)) / (2*(cw+ch));
-      const score = dens * (.9 + .15 * s) + .12 * kept - .55 * edge;
+      return dens * (.9 + .15 * s) + .12 * kept - .55 * edge;
+  };
+  let best = null;
+  for (const s of [.38, .46, .55, .64, .74, .85]) {
+    let ch = Math.round(H * s), cw = Math.round(ch * pixAspect);
+    if (cw > W * .95) { cw = Math.round(W * .95); ch = Math.round(cw / pixAspect); }
+    if (cw < 6 || ch < 6) continue;
+    for (let y0 = 0; y0 + ch <= H; y0 += 2) for (let x0 = 0; x0 + cw <= W; x0 += 2) {
+      const score = scoreAt(x0, y0, cw, ch, s);
       if (!best || score > best.score) best = {score, x: x0 / W, y: y0 / H, w: cw / W, h: ch / H};
     }
   }
   if (!best) return;
-  if (!box) box = best;
-  else { const k = live ? .3 : 1; for (const p of ['x','y','w','h']) box[p] += (best[p] - box[p]) * k; }
-  guide();
+  if (live && target) {
+    // stick with the current frame unless the new one is clearly better
+    const x0 = Math.round(target.x * W), y0 = Math.round(target.y * H);
+    const cw = Math.round(target.w * W), ch = Math.round(target.h * H);
+    const inside = x0 >= 0 && y0 >= 0 && x0 + cw <= W && y0 + ch <= H && cw > 5 && ch > 5;
+    const cur = inside ? scoreAt(x0, y0, cw, ch, target.h) : -Infinity;
+    if (best.score < cur * 1.18 + .01) return;
+    target = best;
+  } else {
+    target = best;
+    if (!live || !box) box = {...best};
+  }
+  if (!live) guide(true);
 }
 function integral(a, W, H) {
   const I = new Float64Array((W+1) * (H+1));
@@ -163,7 +179,11 @@ function integral(a, W, H) {
 function rectSum(I, W, x0, y0, x1, y1) { const s = W + 1; return I[y1*s + x1] - I[y0*s + x1] - I[y1*s + x0] + I[y0*s + x0]; }
 
 /* ---------- coaching ---------- */
-function guide() {
+function guide(now) {
+  if (!box) return;
+  const t = performance.now();
+  if (!now && t - lastTip < 450) return;
+  lastTip = t;
   const cx = box.x + box.w/2, cy = box.y + box.h/2, dx = cx - .5, dy = cy - .5;
   const zoom = Math.min(1 / box.w, 1 / box.h);
   const moves = [];
@@ -222,9 +242,45 @@ function draw() {
   ctx.lineWidth = 2*dpr; plus(tx, ty, 9*dpr);
   ctx.strokeStyle = '#fff'; plus(cx, cy, 6*dpr);
 }
+/* follow the scene as the phone moves: estimate the global shift between frames */
+function track() {
+  const sw = src.videoWidth, sh = src.videoHeight; if (!sw) return;
+  const W = 48, H = Math.round(W * sh / sw), N = W * H, R = 4;
+  tk.width = W; tk.height = H;
+  tctx.drawImage(src, 0, 0, W, H);
+  const d = tctx.getImageData(0, 0, W, H).data, Lc = new Float32Array(N);
+  for (let i = 0; i < N; i++) Lc[i] = .299*d[i*4] + .587*d[i*4+1] + .114*d[i*4+2];
+  const P = prevL; prevL = Lc;
+  if (!P || P.length !== N || !target) return;
+  const cost = (dx, dy) => {
+    let s = 0, n = 0;
+    for (let y = Math.max(R, dy + R); y < Math.min(H - R, H - R + dy); y += 1)
+      for (let x = Math.max(R, dx + R); x < Math.min(W - R, W - R + dx); x += 1) { s += Math.abs(Lc[y*W + x] - P[(y-dy)*W + x-dx]); n++; }
+    return n ? s / n : 1e9;
+  };
+  const C = {};
+  let bx = 0, by = 0, bc = Infinity;
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const c = C[dx+','+dy] = cost(dx, dy); if (c < bc) { bc = c; bx = dx; by = dy; } }
+  const sub = (a, b, c) => { const den = a - 2*b + c; return den > 0 ? Math.max(-.5, Math.min(.5, (a - c) / (2*den))) : 0; };
+  const get = (x, y) => C[x+','+y] ?? cost(x, y);
+  const fx = bx + sub(get(bx-1, by), bc, get(bx+1, by)), fy = by + sub(get(bx, by-1), bc, get(bx, by+1));
+  if (Math.abs(fx) + Math.abs(fy) < .15) return;           // ignore sensor noise
+  const ux = fx / W, uy = fy / H;
+  for (const b of [target, box]) { b.x += ux; b.y += uy; }
+}
 function loop(t) {
+  const dt = Math.min(.1, (t - lastT) / 1000 || 0); lastT = t;
+  if (live) {
+    track();
+    if (t - lastAn > 300) { lastAn = t; analyze(); }
+    if (target) {
+      if (!box) box = {...target};
+      const k = 1 - Math.exp(-dt / .16);                    // smooth glide, ~0.16 s time constant
+      for (const p of ['x','y','w','h']) box[p] += (target[p] - box[p]) * k;
+      guide();
+    }
+  }
   draw();
-  if (live && t - lastAn > 350) { lastAn = t; analyze(); }
   requestAnimationFrame(loop);
 }
 
@@ -255,7 +311,7 @@ function demoScene() {
   return c;
 }
 function useImage(img, label) {
-  stopCam(); src = img; box = null; $('mode').textContent = label;
+  stopCam(); src = img; box = target = null; $('mode').textContent = label;
   $('wrap').style.aspectRatio = '3 / 4';
   analyze();
 }
@@ -264,7 +320,7 @@ async function startCam() {
     stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1920}}, audio: false});
     const v = document.createElement('video');
     v.playsInline = true; v.muted = true; v.srcObject = stream; await v.play();
-    src = v; live = true; box = null; $('mode').textContent = 'Live';
+    src = v; live = true; box = target = null; prevL = null; $('mode').textContent = 'Live';
     $('cam').textContent = 'Stop camera';
   } catch (e) {
     $('tip').textContent = 'Live camera is blocked here';
@@ -307,7 +363,6 @@ $('shut').addEventListener('click', () => {
   }, 'image/jpeg', .92);
 });
 
-addEventListener('resize', () => {});
 useImage(demoScene(), 'Demo scene');
 requestAnimationFrame(loop);
 }
