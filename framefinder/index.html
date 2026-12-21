@@ -24,6 +24,9 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #hud{position:absolute;top:10px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;background:rgba(0,0,0,.6);padding:4px 12px;border-radius:999px}
 #hud:empty{display:none}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
+.opts{display:flex;justify-content:center;gap:6px;margin:10px 12px 0;flex-wrap:wrap;min-height:0}
+.opts button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #333;background:var(--chip);font-size:12px;font-weight:600;color:#cfcac2}
+.opts button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);background:#2c2700}
 #hint{text-align:center;font-size:13px;min-height:19px;margin:10px 16px 0;color:var(--mute)}
 #hint.y{color:var(--acc)}#hint.g{color:var(--ok)}
 .zooms{display:flex;justify-content:center;gap:8px;margin:10px 0 4px}
@@ -68,6 +71,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
     <div id="flash"></div>
   </div>
 
+  <div class="opts" id="opts"></div>
   <p id="hint">Tap ✦ to scan a new scene</p>
   <div class="zooms" id="zooms"></div>
 
@@ -113,7 +117,7 @@ let box = null, shown = null; // suggested frame (source-normalised) and its eas
 let zoom = 1, zc = {x: .5, y: .5}, anim = null;
 let faceDet = null, objDet = null, dets = [], prevL = null;
 let lastT = 0, touchedAt = 0, centeredAt = 0, roll = null, drag = null, scanAt = 0;
-let lastShot = null;
+let lastShot = null, options = [], opt = 0;
 
 const dims = () => [src.videoWidth || src.naturalWidth || src.width, src.videoHeight || src.naturalHeight || src.height];
 
@@ -137,12 +141,14 @@ function setState(s) {
   a.className = s === 'idle' || s === 'scanning' ? (s === 'scanning' ? 'scan' : '') : (s === 'framed' ? '' : 'plain');
   a.innerHTML = (s === 'idle' || s === 'scanning' ? ICON.scan : s === 'framed' || s === 'framing' ? ICON.again : ICON.close) + ICON.ring;
   a.setAttribute('aria-label', s === 'idle' ? 'Scan the scene' : s === 'framed' ? 'Start again' : 'Cancel');
-  if (s === 'idle') hint('Tap ✦ to scan a new scene');
+  if (s === 'idle') { hint('Tap ✦ to scan a new scene'); options = []; }
   if (s === 'scanning') hint('Scanning the scene…');
   if (s === 'sizing') hint('Size the frame. It locks when you let go.', 'y');
   if (s === 'framing') hint('Framing your shot…', 'g');
   if (s === 'framed') hint(live ? 'Framed. Take the shot' : 'Framed. Tap the shutter to save it', 'g');
   renderZooms();
+  const show = options.length > 1 && ['sizing', 'locked', 'centering'].includes(s);
+  $('opts').innerHTML = show ? options.map((o, i) => `<button type="button" data-i="${i}" aria-pressed="${i === opt}">${i ? 'Shot ' + (i + 1) : 'Best shot'}${o.whole ? ' · 1x' : ' · ' + (baseView().w / o.w).toFixed(1) + 'x'}</button>`).join('') : '';
 }
 function renderZooms() {
   const custom = !ZOOMS.some(z => Math.abs(z - zoom) < .05);
@@ -152,6 +158,10 @@ function renderZooms() {
 $('zooms').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !src) return;
   box = shown = null; anim = null; zoom = +b.dataset.z; zc = {x: .5, y: .5}; setState('idle');
+});
+$('opts').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  pick(+b.dataset.i, false);
 });
 $('asp').addEventListener('click', () => {
   ai = (ai + 1) % ASPECTS.length; aspect = ASPECTS[ai][1];
@@ -168,13 +178,18 @@ function scan() {
   box = shown = null; setState('scanning'); scanAt = performance.now();
   setTimeout(() => {
     detect();
-    const b = analyze(view());
-    if (!b) { setState('idle'); return; }
-    box = b;
-    shown = {x: b.x - b.w * .15, y: b.y - b.h * .15, w: b.w * 1.3, h: b.h * 1.3};   // grows in, then settles
-    touchedAt = performance.now();
-    setState('sizing');
+    options = analyze(view()) || [];
+    if (!options.length) { setState('idle'); return; }
+    pick(0, true);
   }, 650);
+}
+function pick(i, fresh) {
+  opt = i; const b = options[i];
+  box = {...b};
+  if (fresh || !shown) shown = {x: b.x - b.w * .1, y: b.y - b.h * .1, w: b.w * 1.2, h: b.h * 1.2};   // grows in, then settles
+  touchedAt = performance.now();
+  setState('sizing');
+  if (b.whole) hint('The whole view is the best shot. Hold steady', 'g');
 }
 
 function analyze(v) {
@@ -256,23 +271,33 @@ function analyze(v) {
         bonus += .6 * f * p.c;
       }
     }
-    return dens * (1 - .12 * s) + .08 * kept - .55 * edge - pen + bonus;   // favours tight frames on the subject
+    // zooming in costs a little: a web camera can only crop, so tight frames lose detail
+    return dens + .1 * kept - .55 * edge - .04 * (1 / s - 1) - pen + bonus;
   };
-  let best = null;
-  for (const s of [.22, .28, .34, .42, .5, .6, .72]) {
+  // every candidate, from the whole view (1x) down to about 3.3x
+  const all = [];
+  for (const s of [1, .84, .7, .58, .48, .39, .3]) {
     let ch = Math.round(H * s), cw = Math.round(ch * cellAspect);
-    if (cw > W * .95) { cw = Math.round(W * .95); ch = Math.round(cw / cellAspect); }
+    if (cw > W) { cw = W; ch = Math.round(cw / cellAspect); }
+    if (ch > H) ch = H;
     if (cw < 6 || ch < 6) continue;
-    for (let y0 = 0; y0 + ch <= H; y0 += 2) for (let x0 = 0; x0 + cw <= W; x0 += 2) {
-      const score = scoreAt(x0, y0, cw, ch, s);
-      if (!best || score > best.score) best = {score, x0, y0, cw, ch};
-    }
+    for (let y0 = 0; y0 + ch <= H; y0 += 2) for (let x0 = 0; x0 + cw <= W; x0 += 2)
+      all.push({score: scoreAt(x0, y0, cw, ch, s), x0, y0, cw, ch});
   }
-  if (!best) return null;
+  all.sort((a, b) => b.score - a.score);
+  // the best few shots that are genuinely different from each other
+  const iou = (a, b) => {
+    const ix = Math.max(0, Math.min(a.x0 + a.cw, b.x0 + b.cw) - Math.max(a.x0, b.x0)), iy = Math.max(0, Math.min(a.y0 + a.ch, b.y0 + b.ch) - Math.max(a.y0, b.y0));
+    return ix * iy / (a.cw * a.ch + b.cw * b.ch - ix * iy);
+  };
+  const picks = [];
+  for (const c of all) { if (picks.every(q => iou(q, c) < .35)) picks.push(c); if (picks.length === 3) break; }
   // back to source-normalised coordinates, with the exact frame shape
-  const w = best.cw / W * v.w, h = w * sw / sh / aspect;
-  const x = Math.min(v.x + v.w - w, v.x + best.x0 / W * v.w), y = Math.min(v.y + v.h - h, v.y + best.y0 / H * v.h);
-  return {x: Math.max(v.x, x), y: Math.max(v.y, y), w, h};
+  return picks.map(b => {
+    const w = Math.min(v.w, b.cw / W * v.w), h = Math.min(v.h, w * sw / sh / aspect);
+    const x = Math.min(v.x + v.w - w, v.x + b.x0 / W * v.w), y = Math.min(v.y + v.h - h, v.y + b.y0 / H * v.h);
+    return {x: Math.max(v.x, x), y: Math.max(v.y, y), w, h, whole: w >= v.w * .97};
+  });
 }
 function integral(a, W, H) {
   const I = new Float64Array((W+1) * (H+1));
@@ -436,6 +461,7 @@ function loop(t) {
   requestAnimationFrame(loop);
 }
 function lock() {
+  if (box && box.whole) { box = shown = null; setState('framed'); return; }
   if (live) { setState('locked'); prevL = null; }
   else startFraming();                       // a photo can't be re-aimed: frame it straight away
 }
