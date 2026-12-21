@@ -1181,13 +1181,14 @@ function findIn(ref, img) {
   }
   return best;
 }
-function startHQ(r) {
+function startHQ(r, quiet) {
   // what was framed, with some surroundings for a surer match, plus the shot's place inside it
   const [sw, sh] = dims(), ex = .25;
   const cx = Math.max(0, r.x - r.w * ex), cy = Math.max(0, r.y - r.h * ex);
   const cw = Math.min(1 - cx, r.w * (1 + 2 * ex)), ch = Math.min(1 - cy, r.h * (1 + 2 * ex));
   const snap = (b, maxW) => { const k = Math.min(1, maxW / (b.w * sw)), c = document.createElement('canvas'); c.width = Math.max(8, Math.round(b.w * sw * k)); c.height = Math.max(8, Math.round(b.h * sh * k)); c.getContext('2d').drawImage(src, b.x * sw, b.y * sh, b.w * sw, b.h * sh, 0, 0, c.width, c.height); return c; };
   hqPending = {ctx: snap({x: cx, y: cy, w: cw, h: ch}, 400), shot: snap(r, 300), inner: {x: (r.x - cx) / cw, y: (r.y - cy) / ch, w: r.w / cw, h: r.h / ch}, zoom: cameraAppZoom(r)};
+  if (quiet) return;
   // iOS may reload this page while you're in the Camera app, so keep what was framed
   try {
     localStorage.setItem('ff.hqpend', JSON.stringify({ctx: hqPending.ctx.toDataURL('image/jpeg', .85), shot: hqPending.shot.toDataURL('image/jpeg', .85), inner: hqPending.inner, zoom: hqPending.zoom, t: Date.now()}));
@@ -1348,8 +1349,35 @@ function restartCamIfNeeded() {
 }
 
 let shooting = false;
+/* ---------- inside the iPhone app: the app takes the photo with the real camera ---------- */
+// The app (see ios/) adds a message handler named "framed". The shutter then hands the camera to the
+// app, which takes a full-quality photo zoomed to the frame; the frame is found in it as in HQ mode.
+const native = window.webkit?.messageHandlers?.framed || null;
+async function nativeShot(r) {
+  shooting = true;
+  startHQ(r, true);
+  const z = camZoom(hqPending.zoom);
+  hint('Taking the photo…', 'y');
+  const fl = $('flash'); fl.style.transition = 'none'; fl.style.opacity = .8;
+  requestAnimationFrame(() => { fl.style.transition = ''; fl.style.opacity = 0; });
+  stopCam();                                   // the app needs the camera to itself
+  try {
+    const b64 = await native.postMessage({op: 'shoot', zoom: z});
+    const bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    await finishHQ(new File([bytes], 'photo.jpg', {type: 'image/jpeg'}));
+  } catch (e) {
+    clearPending(); hint('The camera couldn’t take the photo: ' + (e.message || e), 'y');
+  } finally {
+    shooting = false; startCam();
+  }
+}
 $('shut').addEventListener('click', async () => {
   if (!src || shooting) return;
+  if (native && live) {
+    const r = box && ['sizing', 'locked', 'centering'].includes(state) ? box : view();
+    nativeShot(r); return;
+  }
   if (hq && live) {
     const r = box && ['sizing', 'locked', 'centering'].includes(state) ? box : view();
     startHQ(r); return;
@@ -1859,6 +1887,14 @@ $('save').addEventListener('click', async () => {
   const blob = await new Promise(r => finished(0).toBlob(r, 'image/jpeg', .93));
   const file = new File([blob], `framed-${Date.now()}.jpg`, {type: 'image/jpeg'});
   $('rmsg').textContent = '';
+  if (native) {
+    try {
+      const b64 = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = no; fr.readAsDataURL(blob); });
+      await native.postMessage({op: 'save', data: b64});
+      $('rmsg').textContent = 'Saved to Photos';
+    } catch (e) { $('rmsg').textContent = 'Couldn’t save: ' + (e.message || e); }
+    return;
+  }
   try {
     if (navigator.canShare?.({files: [file]})) { await navigator.share({files: [file]}); $('review').classList.remove('on'); return; }
   } catch (e) { if (e.name === 'AbortError') return; }
