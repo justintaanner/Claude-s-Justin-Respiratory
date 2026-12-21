@@ -1368,7 +1368,9 @@ $('shut').addEventListener('click', async () => {
   const fl = $('flash'); fl.style.transition = 'none'; fl.style.opacity = .8;
   requestAnimationFrame(() => { fl.style.transition = ''; fl.style.opacity = 0; });
   const zShown = cameraAppZoom(r);   // same zoom numbers as the Camera app
-  lastShot = {canvas: c, when: new Date(), zoom: zShown, live, exif: live ? null : srcExif, crop: live ? 1 : (src.naturalWidth || src.width) / w};
+  // some browsers report the camera's exposure; Safari doesn't yet, but use it whenever it's there
+  const cs = (live && vtrack?.getSettings?.()) || {};
+  lastShot = {canvas: c, when: new Date(), zoom: zShown, live, camExp: cs.exposureTime, camIso: cs.iso, exif: live ? null : srcExif, crop: live ? 1 : (src.naturalWidth || src.width) / w};
   const th = scaled(c, 96);
   $('thumb').style.backgroundImage = `url(${th.toDataURL('image/jpeg', .8)})`;
   openEditor();
@@ -1664,7 +1666,10 @@ function shotInfo() {
   // without its settings): the zoom it was taken at and that lens's aperture
   const iphone = /iPhone/.test(navigator.userAgent), lz = lastShot.lensZoom || z;
   specs.push(mmOf(lz) + 'mm');
-  if (iphone) specs.push(fnum(lz < .95 ? 2.2 : lz < 4 ? 1.78 : 2.8));   // 17 Pro: ultra wide, main, telephoto
+  if (iphone) specs.push(fnum(lz < .95 ? 2.2 : lz < 4 ? 1.78 : 2.8));
+  const ex = lastShot.camExp / 10000;                       // exposureTime comes in units of 100 µs
+  if (ex > 0) specs.push(ex >= .5 ? (Math.round(ex * 10) / 10) + 's' : '1/' + Math.round(1 / ex) + 's');
+  if (lastShot.camIso > 0) specs.push('ISO' + Math.round(lastShot.camIso));   // 17 Pro: ultra wide, main, telephoto
   return {model: iphone ? 'iPhone 17 Pro' : '', make: iphone ? 'Apple' : '', specs, n: 1 + (shotCount % 36)};
 }
 let shotCount = 0;
