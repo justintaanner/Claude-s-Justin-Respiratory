@@ -92,8 +92,6 @@ dialog#hqsheet::backdrop{background:rgba(0,0,0,.6)}
 #hqsheet .hqrow p,#hqsheet ol{color:#c9c5bd;font-size:13px;line-height:1.45;margin:6px 0 0}
 #hqsheet ol{padding-left:20px;margin:0 0 16px}
 #hqsheet .col{display:flex;flex-direction:column;gap:8px}
-#hqsheet .phone{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#c9c5bd;margin:0 0 14px}
-#hqsheet .phone select{flex:1;max-width:240px;min-height:40px;border-radius:10px;border:1px solid #3a3a3e;background:#111;color:var(--ink);padding:0 10px;font:inherit;font-size:14px}
 #hqsheet .col button{min-height:48px;border-radius:999px;border:0;background:#3a3a3e;font-weight:600}
 #hqsheet .col button.go{background:var(--acc);color:#111}
 #hqsheet .col button.plain{background:none;color:var(--mute);min-height:40px}
@@ -152,7 +150,6 @@ dialog#aiset::backdrop{background:rgba(0,0,0,.6)}
     <li><span id="hqstep"></span> A little wider is fine; never closer.</li>
     <li>Take the photo, come back here and tap <b>Import my photo</b>. It gets lined up and trimmed to your frame.</li>
   </ol>
-  <label class="phone">My iPhone <select id="hqphone" aria-label="Your iPhone model"></select></label>
   <div class="col">
     <button type="button" id="hqimport" class="go">Import my photo</button>
     <button type="button" id="hqquick">Use the quick camera instead (less sharp)</button>
@@ -1138,7 +1135,8 @@ const PHONES = {
   '15pro': {name: 'iPhone 15 Pro, 14 Pro', tap: [.5, 1, 2, 3], cycle: true, mm: {.5: 13, 1: 24, 1.2: 28, 1.5: 35, 2: 48, 3: 77}},
   'other': {name: 'Other iPhone', tap: [.5, 1, 2], cycle: false, mm: {.5: 13, 1: 24, 2: 48}}
 };
-let phone = PHONES[localStorage.getItem('ff.phone')] ? localStorage.getItem('ff.phone') : '17pro';
+// Safari doesn't tell a page which iPhone it is on, so for now this is set to the phone it's tested on
+const phone = '17pro';
 // focal length for a zoom: Apple's own label at its stops, otherwise 24 mm × zoom, as the Camera app counts
 function mmOf(z) {
   const k = Math.round(z * 10) / 10, preset = PHONES[phone].mm[k];
@@ -1157,14 +1155,11 @@ function showSheet(back) {
   const p = hqPending, z = camZoom(p.zoom), lab = zlab(z), mm = mmOf(z);
   $('hqzoom').textContent = lab; $('hqmm').textContent = (PHONES[phone].mm[Math.round(z * 10) / 10] ? '' : 'about ') + mm + ' mm';
   $('hqstep').innerHTML = howTo(z);
-  $('hqphone').value = phone;
   $('hqh').textContent = back ? 'Welcome back. Import your photo' : 'Take it with your Camera app';
   const c = $('hqref'); c.width = p.shot.width; c.height = p.shot.height; c.getContext('2d').drawImage(p.shot, 0, 0);
   if (!$('hqsheet').open) $('hqsheet').showModal();
   hint(`Take it in the Camera app at ${lab} (${mm} mm), then import it`, 'y');
 }
-$('hqphone').innerHTML = Object.entries(PHONES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
-$('hqphone').addEventListener('change', e => { phone = e.target.value; localStorage.setItem('ff.phone', phone); if (hqPending) showSheet(); });
 function clearPending() { hqPending = null; try { localStorage.removeItem('ff.hqpend'); } catch (e) {} }
 $('hqimport').addEventListener('click', () => $('libfile').click());
 $('hqquick').addEventListener('click', () => $('hqfile').click());
