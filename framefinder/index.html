@@ -78,6 +78,17 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #save svg{width:20px;height:20px}
 #rmsg{color:var(--mute);font-size:13px;min-height:18px;margin:0;text-align:center}
 .note{color:var(--mute);font-size:12px;text-align:center;margin:6px 24px 24px}
+#ai{position:relative;color:var(--mute)}
+#ai[aria-pressed=true]{color:var(--acc)}
+dialog#aiset{background:#1c1c1e;color:var(--ink);border:0;border-radius:18px;padding:20px;width:min(92vw,400px)}
+dialog#aiset::backdrop{background:rgba(0,0,0,.6)}
+#aiset h2{margin:0 0 8px;font-size:17px}
+#aiset p{color:#b3afa8;font-size:13px;line-height:1.45;margin:0 0 12px}
+#aiset label{display:block;font-size:13px;margin:12px 0 6px;color:#d8d4cc}
+#aiset input,#aiset select{width:100%;box-sizing:border-box;min-height:44px;border-radius:10px;border:1px solid #3a3a3e;background:#111;color:var(--ink);padding:0 12px;font:inherit;font-size:16px}
+#aiset .row{display:flex;justify-content:space-between;gap:10px;margin-top:18px}
+#aiset .row button{min-height:44px;padding:0 18px;border-radius:999px;border:0;background:#3a3a3e;font-weight:600}
+#aiset .row button.go{background:var(--acc);color:#111}
 @media(prefers-reduced-motion:reduce){#act .ring{animation-duration:3s}#flash{transition:none}}
 </style>
 </head>
@@ -88,6 +99,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
     <div class="src">
       <button type="button" id="cam" aria-pressed="false">Camera</button>
       <button type="button" id="pick" aria-pressed="false">Photo</button>
+      <button type="button" id="ai" aria-pressed="false" aria-label="AI shot descriptions">✦ AI</button>
     </div>
   </div>
 
@@ -106,8 +118,27 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   </div>
   <input type="file" id="file" accept="image/*">
 
-  <p class="note">The first scene is a drawn demo. Tap Camera to use your phone. Everything runs on your device.</p>
+  <p class="note">The first scene is a drawn demo. Tap Camera to use your phone. Everything runs on your device unless you turn on ✦ AI.</p>
 </main>
+
+<dialog id="aiset" aria-labelledby="aih">
+  <form method="dialog">
+    <h2 id="aih">AI shot descriptions</h2>
+    <p>With AI on, each scan sends one small picture of the view to Claude. Claude picks the shot, names it ("red parasols in light") and gives you a tip. Without it, the app picks the shot on your phone and names only people and animals.</p>
+    <p>Paste your own Anthropic API key. It stays in this browser on this phone and is sent only to Anthropic. About 1¢ a scan with Opus, much less with Haiku.</p>
+    <label for="aikey">API key</label>
+    <input id="aikey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…">
+    <label for="aimodel">Model</label>
+    <select id="aimodel">
+      <option value="claude-opus-5-5">Claude Opus 5.5: best picks</option>
+      <option value="claude-haiku-5-5">Claude Haiku 5.5: faster and cheaper</option>
+    </select>
+    <div class="row">
+      <button type="button" id="aioff">Turn off</button>
+      <button type="submit" id="aisave" class="go">Save</button>
+    </div>
+  </form>
+</dialog>
 
 <div id="review" role="dialog" aria-label="Edit your photo">
   <div class="view"><canvas id="rvc" role="img" aria-label="Your edited photo"></canvas></div>
@@ -153,6 +184,9 @@ let zoom = 1, zc = {x: .5, y: .5}, anim = null;
 let faceDet = null, objDet = null, dets = [], prevL = null;
 let lastT = 0, touchedAt = 0, centeredAt = 0, roll = null, drag = null, scanAt = 0;
 let lastShot = null;
+let tag = null;               // what the shot is: {label, tip} from Claude, or named from what the phone detected
+let scanId = 0, pend = null;  // pend follows the scene while Claude looks at the snapshot
+let aiKey = localStorage.getItem('ff.aikey') || '', aiModel = localStorage.getItem('ff.aimodel') || 'claude-opus-5-5';
 // lens: hw = the camera zooms itself (switching lenses on iPhone); base = shown zoom at hardware zoom 1
 let lens = {hw: false, base: 1, min: 1, max: 1, label: ''}, hwZoom = 1, vtrack = null;
 const shownZoom = () => lens.base * hwZoom * zoom;
@@ -182,9 +216,9 @@ function setState(s) {
   a.setAttribute('aria-label', s === 'idle' ? 'Scan the scene' : s === 'framed' ? 'Start again' : 'Cancel');
   if (s === 'idle') hint('Tap ✦ to scan a new scene');
   if (s === 'scanning') hint('Scanning the scene…');
-  if (s === 'sizing') hint('Size the frame. It locks when you let go.', 'y');
+  if (s === 'sizing') hint(tag?.tip || 'Size the frame. It locks when you let go.', 'y');
   if (s === 'framing') hint('Framing your shot…', 'g');
-  if (s === 'framed') hint(live ? 'Framed. Take the shot' : 'Framed. Tap the shutter to save it', 'g');
+  if (s === 'framed') hint(tag?.tip ? tag.tip + (live ? '' : '. Tap the shutter to save it') : live ? 'Framed. Take the shot' : 'Framed. Tap the shutter to save it', 'g');
   renderZooms();
 }
 function applyHw(z) {
@@ -206,34 +240,134 @@ function renderZooms() {
 }
 $('zooms').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !src) return;
-  box = shown = null; anim = null; setShownZoom(+b.dataset.z); setState('idle');
+  box = shown = tag = null; anim = null; setShownZoom(+b.dataset.z); setState('idle');
 });
 $('asp').addEventListener('click', () => {
   ai = (ai + 1) % ASPECTS.length; aspect = ASPECTS[ai][1];
   $('asp').firstChild.textContent = ASPECTS[ai][0] + ' ';
   $('wrap').style.aspectRatio = String(aspect);
   $('wrap').style.width = `min(100%, calc(66vh * ${aspect}))`;
-  box = shown = null; anim = null; zoom = 1; zc = {x: .5, y: .5}; setState('idle');
+  box = shown = tag = null; anim = null; zoom = 1; zc = {x: .5, y: .5}; setState('idle');
   if (!live && src) scan();
 });
 
 /* ---------- scan: saliency + people + best-crop search ---------- */
-function scan() {
+async function scan() {
   if (!src || state === 'scanning') return;
-  box = shown = null; setState('scanning'); scanAt = performance.now();
-  setTimeout(() => {
-    detect();
-    const best = (analyze(view()) || [])[0];
-    if (!best) { setState('idle'); return; }
-    box = {...best};
-    shown = {x: best.x - best.w * .1, y: best.y - best.h * .1, w: best.w * 1.2, h: best.h * 1.2};   // grows in, then settles
-    touchedAt = performance.now();
-    setState('sizing');
-    if (best.whole) hint('The whole view is the shot. Hold steady', 'g');
-  }, 650);
+  const id = ++scanId, v = view();
+  box = shown = tag = null; setState('scanning'); scanAt = performance.now();
+  // the snapshot Claude sees is taken now; pend follows the scene if the phone moves while it looks
+  const ask = aiKey ? askClaude(snapshot(v)).catch(aiFailed) : null;
+  pend = {x: 0, y: 0, w: 0, h: 0};
+  await new Promise(r => setTimeout(r, 650));
+  if (id !== scanId || state !== 'scanning') return;
+  detect();
+  let pick = null;
+  if (ask) {
+    hint('Looking at the scene…');
+    pick = await ask;
+    if (id !== scanId || state !== 'scanning') return;
+  }
+  let prior = null;
+  if (pick) {
+    prior = {x: v.x + pick.x * v.w + pend.x, y: v.y + pick.y * v.h + pend.y, w: pick.w * v.w, h: pick.h * v.h};
+    tag = {label: pick.label, tip: pick.tip};
+  }
+  pend = null;
+  const best = (analyze(view(), prior) || [])[0];
+  if (!best) { setState('idle'); return; }
+  box = {...best};
+  if (!tag) tag = nameIt(box);
+  shown = {x: best.x - best.w * .1, y: best.y - best.h * .1, w: best.w * 1.2, h: best.h * 1.2};   // grows in, then settles
+  touchedAt = performance.now();
+  setState('sizing');
+  if (best.whole) hint(tag?.tip || 'The whole view is the shot. Hold steady', 'g');
 }
 
-function analyze(v) {
+/* ---------- Claude: look at the view, pick the shot, say what it is ---------- */
+function snapshot(v) {
+  // at most 1024 px on the long side: small enough that Claude sees it unresized,
+  // so the pixel box it gives back maps straight onto this picture
+  const [sw, sh] = dims(), w0 = v.w * sw, h0 = v.h * sh, k = Math.min(1, 1024 / Math.max(w0, h0));
+  const c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+  c.getContext('2d').drawImage(src, v.x * sw, v.y * sh, w0, h0, 0, 0, c.width, c.height);
+  return {data: c.toDataURL('image/jpeg', .82).split(',')[1], W: c.width, H: c.height};
+}
+let sdk = null;
+async function askClaude(snap) {
+  sdk = sdk || (await import('./vendor/anthropic-sdk-1.17.0.mjs')).default;
+  // the key belongs to the person using the app and never leaves their browser except to Anthropic
+  const client = new sdk({apiKey: aiKey, dangerouslyAllowBrowser: true, maxRetries: 1, timeout: 25000});
+  const shape = ASPECTS[ai][0];
+  const wide = live && lens.hw && shownZoom() < 1.5;
+  const opus = aiModel.startsWith('claude-opus');
+  const r = await client.beta.messages.create({
+    model: aiModel,
+    max_tokens: 4000,
+    ...(opus ? {betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default'} : {}),
+    output_config: {
+      effort: 'low',
+      format: {type: 'json_schema', schema: {
+        type: 'object',
+        properties: {
+          x: {type: 'integer'}, y: {type: 'integer'}, width: {type: 'integer'}, height: {type: 'integer'},
+          label: {type: 'string'}, tip: {type: 'string'}
+        },
+        required: ['x', 'y', 'width', 'height', 'label', 'tip'],
+        additionalProperties: false
+      }}
+    },
+    system: 'You are the shot finder inside a camera app. You look at what the camera sees and choose the one photo most worth taking, the way a good street or travel photographer would: a clear subject, good light, clean background, strong shapes.',
+    messages: [{role: 'user', content: [
+      {type: 'image', source: {type: 'base64', media_type: 'image/jpeg', data: snap.data}},
+      {type: 'text', text:
+`This is the camera's view, ${snap.W}×${snap.H} pixels${wide ? ', taken on the 0.5x ultra-wide lens' : ''}.
+Choose the single best photo to take inside it.
+- The crop is ${shape} (width:height). ${wide ? 'Frame one real subject, so the crop is between about a fifth and two thirds of the view\'s width, never the whole view.' : 'It can be the whole view only if nothing tighter is better.'}
+- Don't cut through people's faces or bodies, and keep a little space around the subject.
+- Give the crop in pixels of this image: x and y of its top-left corner, then width and height.
+- label: 2 to 5 lowercase words naming what is in the shot and, when it matters, the light. Examples: "red parasols in light", "concrete tetrapods", "wooden pathway post".
+- tip: one short line of encouragement or direction for the person holding the phone, up to 7 words. Examples: "Beautiful light, stay there", "Hold the path framing".`}
+    ]}]
+  });
+  if (r.stop_reason === 'refusal') throw new Error('refusal');
+  const txt = r.content.find(b => b.type === 'text')?.text;
+  const j = JSON.parse(txt);
+  // back to 0..1 of the snapshot, clamped inside it
+  const x = Math.max(0, Math.min(snap.W - 8, j.x)), y = Math.max(0, Math.min(snap.H - 8, j.y));
+  const w = Math.max(8, Math.min(snap.W - x, j.width)), h = Math.max(8, Math.min(snap.H - y, j.height));
+  const clean = (t, n) => String(t || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+  return {x: x / snap.W, y: y / snap.H, w: w / snap.W, h: h / snap.H, label: clean(j.label, 40), tip: clean(j.tip, 60)};
+}
+function aiFailed(e) {
+  const st = e?.status;
+  const msg = st === 401 ? 'AI key didn’t work. Check it under ✦ AI' :
+    st === 429 ? 'AI is busy. Picked on the phone instead' :
+    st === 400 && /credit/i.test(e?.message || '') ? 'No API credit left. Picked on the phone instead' :
+    'AI didn’t answer. Picked on the phone instead';
+  $('hud').textContent = msg;
+  setTimeout(() => { if ($('hud').textContent === msg) $('hud').textContent = ''; }, 4500);
+  return null;
+}
+// without AI: name the shot after the people or animals the phone found in it
+function nameIt(b) {
+  const inside = dets.filter(d => {
+    const ix = Math.max(0, Math.min(b.x + b.w, d.x + d.w) - Math.max(b.x, d.x)), iy = Math.max(0, Math.min(b.y + b.h, d.y + d.h) - Math.max(b.y, d.y));
+    return ix * iy > .6 * d.w * d.h;
+  });
+  const faces = inside.filter(d => d.kind === 'face').length, people = inside.filter(d => d.kind === 'body').length;
+  const n = ['', 'one', 'two', 'three', 'four', 'five'];
+  if (faces === 1 && people <= 1 && b.w < .5) return {label: 'portrait'};
+  if (people || faces) { const k = Math.max(people, faces); return {label: k === 1 ? 'person' : (n[k] || 'a group of') + ' people'}; }
+  const subj = inside.filter(d => d.kind === 'subject' && d.c > .7);   // a wrong name is worse than none
+  if (subj.length) {
+    const name = subj[0].name, same = subj.filter(d => d.name === name).length;
+    return {label: same === 1 ? name : (n[same] || 'some') + ' ' + name + (name.endsWith('s') ? 'es' : name === 'sheep' ? '' : 's')};
+  }
+  return null;
+}
+
+function analyze(v, prior) {
   const [sw, sh] = dims(); if (!sw || !sh) return null;
   const W = 64, H = Math.max(8, Math.round(W * (v.h * sh) / (v.w * sw)));
   an.width = W; an.height = H;
@@ -278,6 +412,7 @@ function analyze(v) {
   }
   for (const p of P) if (p.kind === 'face') p.y0 -= (p.y1 - p.y0) * .45;   // include hair, not just brows-to-chin
   const faces = P.filter(p => p.kind === 'face');
+  const Q = prior && {x0: (prior.x - v.x) / v.w * W, y0: (prior.y - v.y) / v.h * H, x1: (prior.x + prior.w - v.x) / v.w * W, y1: (prior.y + prior.h - v.y) / v.h * H};
 
   const SI = integral(S, W, H), total = rectSum(SI, W, 0, 0, W, H) || 1;
   // with real lenses a tight frame stays sharp, so zooming costs almost nothing
@@ -315,6 +450,11 @@ function analyze(v) {
         bonus += .8 * f * p.c;                                   // keep the whole subject in
       }
     }
+    // Claude's pick, when there is one, leads; the rules above only fine-tune it
+    if (Q) {
+      const ix = Math.max(0, Math.min(x1, Q.x1) - Math.max(x0, Q.x0)), iy = Math.max(0, Math.min(y1, Q.y1) - Math.max(y0, Q.y0));
+      bonus += 3 * ix * iy / (cw * ch + (Q.x1 - Q.x0) * (Q.y1 - Q.y0) - ix * iy);
+    }
     // zooming in costs a little: a web camera can only crop, so tight frames lose detail
     return dens + .1 * kept - .55 * edge - zoomCost * (1 / s - 1) - pen + bonus;
   };
@@ -322,7 +462,7 @@ function analyze(v) {
   const all = [];
   const minS = shownZoom() / maxShown();          // don't suggest more zoom than the camera can give
   // starting wide on real lenses, the shot is always somewhere inside the view; with digital zoom only, 1x may win
-  const maxS = live && lens.hw && shownZoom() < 1.5 ? .62 : 1;
+  const maxS = live && lens.hw && shownZoom() < 1.5 ? (prior ? .8 : .62) : 1;
   for (const s of [1, .84, .7, .62, .52, .43, .35, .28, .22, .17, .13].filter(q => q >= minS - .001 && q <= maxS)) {
     let ch = Math.round(H * s), cw = Math.round(ch * cellAspect);
     if (cw > W) { cw = W; ch = Math.round(cw / cellAspect); }
@@ -358,7 +498,7 @@ function detect() {
   dets = [];
   if (!faceDet || !src) return;
   const [sw, sh] = dims(); if (!sw) return;
-  const out = [], add = (kind, d) => { const b = d.boundingBox; out.push({kind, c: d.categories?.[0]?.score ?? 1, x: b.originX / sw, y: b.originY / sh, w: b.width / sw, h: b.height / sh}); };
+  const out = [], add = (kind, d) => { const b = d.boundingBox; out.push({kind, name: d.categories?.[0]?.categoryName, c: d.categories?.[0]?.score ?? 1, x: b.originX / sw, y: b.originY / sh, w: b.width / sw, h: b.height / sh}); };
   try {
     for (const d of faceDet.detect(src).detections) add('face', d);
     for (const d of objDet.detect(src).detections) add(d.categories[0].categoryName === 'person' ? 'body' : 'subject', d);
@@ -396,7 +536,7 @@ function track() {
   const d = tctx.getImageData(0, 0, W, H).data, Lc = new Float32Array(N);
   for (let i = 0; i < N; i++) Lc[i] = .299*d[i*4] + .587*d[i*4+1] + .114*d[i*4+2];
   const P = prevL; prevL = Lc;
-  if (!P || P.length !== N || !box) return;
+  if (!P || P.length !== N || !(box || pend)) return;
   const cost = (dx, dy) => {
     let s = 0, n = 0;
     for (let y = Math.max(R, dy + R); y < Math.min(H - R, H - R + dy); y++)
@@ -410,7 +550,7 @@ function track() {
   const get = (x, y) => C[x+','+y] ?? cost(x, y);
   const fx = bx + sub(get(bx-1, by), bc, get(bx+1, by)), fy = by + sub(get(bx, by-1), bc, get(bx, by+1));
   if (Math.abs(fx) + Math.abs(fy) < .15) return;
-  for (const b of [box, shown, ...dets]) if (b) { b.x += fx / W; b.y += fy / H; }
+  for (const b of [box, shown, pend, ...dets]) if (b) { b.x += fx / W; b.y += fy / H; }
 }
 
 /* ---------- coaching while locked ---------- */
@@ -450,7 +590,7 @@ function startFraming() {
   });
 }
 function unframe() {
-  box = shown = null;
+  box = shown = tag = null;
   if (lens.hw && live) { applyHw(lens.min); zoom = 1; zc = {x: .5, y: .5}; setState('idle'); return; }
   setState('unframing');
   animateTo(1, {x: .5, y: .5}, 500, () => { setState('idle'); if (!live) scan(); });
@@ -492,6 +632,7 @@ function draw(t) {
       ctx.beginPath(); ctx.arc(s.x + s.w, s.y + s.h, 8*dpr, 0, 7); ctx.fill(); ctx.stroke();
     }
   }
+  if (tag?.label && (shown && ['sizing', 'locked', 'centering'].includes(state) || state === 'framed')) drawTag(v, dpr);
   if ((state === 'framing' || state === 'framed') && roll !== null) {   // level line
     const level = Math.abs(roll) < 1.5 * Math.PI / 180, len = cv.width * .32;
     ctx.save(); ctx.translate(cv.width/2, cv.height/2); ctx.rotate(level ? 0 : -roll);
@@ -501,9 +642,34 @@ function draw(t) {
   }
 }
 
+// the pill that says what the shot is, with an arrow towards it, like a guide pointing
+function drawTag(v, dpr) {
+  let text = tag.label, px, py, below = false;
+  if (state === 'framed') { px = cv.width / 2; py = 54 * dpr; }
+  else {
+    const s = toScreen(shown, v);
+    const dx = (box.x + box.w/2 - (v.x + v.w/2)) / v.w, dy = (box.y + box.h/2 - (v.y + v.h/2)) / v.h;
+    if (state !== 'sizing' && Math.hypot(dx, dy) > .06) {
+      const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+      text += ' ' + {0: '→', 1: '↘', 2: '↓', 3: '↙', 4: '←', '-4': '←', '-3': '↖', '-2': '↑', '-1': '↗'}[a];
+    }
+    px = s.x + s.w / 2; py = s.y - 22 * dpr;
+    if (py < 24 * dpr) { py = s.y + s.h + 22 * dpr; below = true; }
+  }
+  ctx.font = `600 ${13 * dpr}px -apple-system, system-ui, sans-serif`;
+  const tw = ctx.measureText(text).width, w = tw + 26 * dpr, h = 30 * dpr;
+  px = Math.max(w / 2 + 6 * dpr, Math.min(cv.width - w / 2 - 6 * dpr, px));
+  py = Math.max(h / 2 + 6 * dpr, Math.min(cv.height - h / 2 - 60 * dpr, py));
+  ctx.fillStyle = 'rgba(16,16,16,.72)';
+  ctx.beginPath(); ctx.roundRect(px - w/2, py - h/2, w, h, h/2); ctx.fill();
+  ctx.fillStyle = '#ffd60a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, px, py + .5 * dpr);
+  ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+}
+
 function loop(t) {
   const dt = Math.min(.1, (t - lastT) / 1000 || 0); lastT = t;
-  if (live && ['sizing', 'locked', 'centering'].includes(state)) track(); else prevL = null;
+  if (live && ['scanning', 'sizing', 'locked', 'centering'].includes(state)) track(); else prevL = null;
   if (box && shown && !drag) { const k = 1 - Math.exp(-dt / .12); for (const p of ['x','y','w','h']) shown[p] += (box[p] - shown[p]) * k; }
   if (anim) {
     const u = Math.min(1, (t - anim.t0) / anim.ms), e = u < .5 ? 2*u*u : 1 - (-2*u + 2) ** 2 / 2;
@@ -571,7 +737,7 @@ function demoScene() {
   return c;
 }
 function useImage(img) {
-  stopCam(); src = img; box = shown = null; zoom = 1; zc = {x: .5, y: .5}; anim = null;
+  stopCam(); src = img; box = shown = tag = null; scanId++; zoom = 1; zc = {x: .5, y: .5}; anim = null;
   setState('idle'); scan();
 }
 async function startCam() {
@@ -603,7 +769,7 @@ async function startCam() {
     setTimeout(() => { if ($('hud').textContent.includes('zoom')) $('hud').textContent = ''; }, 4000);
     const v = document.createElement('video');
     v.playsInline = true; v.muted = true; v.srcObject = stream; await v.play();
-    src = v; live = true; box = shown = null; zoom = 1; zc = {x: .5, y: .5}; anim = null; prevL = null;
+    src = v; live = true; box = shown = tag = null; scanId++; zoom = 1; zc = {x: .5, y: .5}; anim = null; prevL = null;
     $('cam').setAttribute('aria-pressed', 'true'); $('pick').setAttribute('aria-pressed', 'false');
     setState('idle');
   } catch (e) {
@@ -622,6 +788,15 @@ addEventListener('devicemotion', e => {
   roll = roll === null ? r : roll + (r - roll) * .2;
 });
 $('cam').addEventListener('click', () => { if (!live) startCam(); });
+const aiBtn = () => $('ai').setAttribute('aria-pressed', String(!!aiKey));
+aiBtn();
+$('ai').addEventListener('click', () => { $('aikey').value = aiKey; $('aimodel').value = aiModel; $('aiset').showModal(); });
+$('aisave').addEventListener('click', () => {
+  aiKey = $('aikey').value.trim(); aiModel = $('aimodel').value;
+  if (aiKey) localStorage.setItem('ff.aikey', aiKey); else localStorage.removeItem('ff.aikey');
+  localStorage.setItem('ff.aimodel', aiModel); aiBtn();
+});
+$('aioff').addEventListener('click', () => { aiKey = ''; localStorage.removeItem('ff.aikey'); aiBtn(); $('aiset').close(); });
 $('pick').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', e => {
   const f = e.target.files[0]; if (!f) return;
@@ -633,7 +808,8 @@ $('file').addEventListener('change', e => {
 $('act').addEventListener('click', () => {
   if (state === 'idle') scan();
   else if (state === 'framed' || state === 'framing') unframe();
-  else if (state !== 'scanning' && state !== 'unframing') { box = shown = null; setState('idle'); }
+  else if (state === 'scanning') { scanId++; pend = null; setState('idle'); }
+  else if (state !== 'unframing') { box = shown = tag = null; setState('idle'); }
 });
 
 /* ---------- shutter and review ---------- */
