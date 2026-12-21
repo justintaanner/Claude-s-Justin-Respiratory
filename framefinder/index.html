@@ -77,8 +77,10 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #save{justify-self:end;min-height:48px;padding:0 26px;border-radius:999px;border:0;background:var(--acc);color:#111;font-weight:700;display:flex;align-items:center;gap:6px}
 #save svg{width:20px;height:20px}
 #rmsg{color:var(--mute);font-size:13px;min-height:18px;margin:0;text-align:center}
+#rmsg .link{background:none;border:0;color:var(--acc);font-size:13px;padding:4px;min-height:32px;text-decoration:underline}
 .note{color:var(--mute);font-size:12px;text-align:center;margin:6px 24px 24px}
-#ai{position:relative;color:var(--mute)}
+#ai,#hqb{position:relative;color:var(--mute)}
+#hqb[aria-pressed=true]{color:var(--acc)}
 #ai[aria-pressed=true]{color:var(--acc)}
 dialog#aiset{background:#1c1c1e;color:var(--ink);border:0;border-radius:18px;padding:20px;width:min(92vw,400px)}
 dialog#aiset::backdrop{background:rgba(0,0,0,.6)}
@@ -99,6 +101,7 @@ dialog#aiset::backdrop{background:rgba(0,0,0,.6)}
     <div class="src">
       <button type="button" id="cam" aria-pressed="false">Camera</button>
       <button type="button" id="pick" aria-pressed="false">Photo</button>
+      <button type="button" id="hqb" aria-pressed="false" aria-label="Take the photo with the iPhone camera">HQ</button>
       <button type="button" id="ai" aria-pressed="false" aria-label="AI shot descriptions">✦ AI</button>
     </div>
   </div>
@@ -117,6 +120,7 @@ dialog#aiset::backdrop{background:rgba(0,0,0,.6)}
     <button type="button" id="act" aria-label="Scan the scene"></button>
   </div>
   <input type="file" id="file" accept="image/*">
+  <input type="file" id="hqfile" accept="image/*" capture="environment">
 
   <p class="note">The first scene is a drawn demo. Tap Camera to use your phone. Everything runs on your device unless you turn on ✦ AI.</p>
 </main>
@@ -987,9 +991,157 @@ async function stackShot(r, n = 6) {
   res.getContext('2d').drawImage(c, Math.round(x) - gx, Math.round(y) - gy, res.width, res.height, 0, 0, res.width, res.height);
   return {canvas: res, used: use.length};
 }
+/* ---------- HQ: take the photo with the real iPhone camera, then crop it to the framed shot ---------- */
+// The page's own camera is a video feed; the iPhone camera's photos are far cleaner, so in HQ mode
+// the shutter opens the real camera and the framed shot is found inside the photo it returns.
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let hq = localStorage.getItem('ff.hq') ? localStorage.getItem('ff.hq') === '1' : isIOS, hqPending = null;
+const hqBtn = () => $('hqb').setAttribute('aria-pressed', String(hq));
+hqBtn();
+$('hqb').addEventListener('click', () => {
+  hq = !hq; localStorage.setItem('ff.hq', hq ? '1' : '0'); hqBtn();
+  const msg = hq ? 'HQ on: the shutter opens the iPhone camera' : 'HQ off: photos come from this page';
+  $('hud').textContent = msg; setTimeout(() => { if ($('hud').textContent === msg) $('hud').textContent = ''; }, 3500);
+});
+// edge map of (part of) an image at a given size, slightly blurred first
+function greyOf(img, sx, sy, sw2, sh2, W, H) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', {willReadFrequently: true});
+  g.filter = 'blur(0.6px)'; g.drawImage(img, sx, sy, sw2, sh2, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data, L = new Float32Array(W * H), a = new Float32Array(W * H);
+  for (let i = 0; i < L.length; i++) L[i] = Math.sqrt(.299*d[i*4] + .587*d[i*4+1] + .114*d[i*4+2]);   // sqrt evens out dark and bright areas
+  // edges, not brightness: outlines of furniture, lamps and folds are what make a place recognisable
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x;
+    a[i] = Math.abs(L[i+1] - L[i-1]) + Math.abs(L[i+W] - L[i-W]);
+  }
+  return a;
+}
+// normalised cross-correlation of template t (tw×th) with image a (W×H) at x,y: 1 is a perfect match,
+// and it ignores brightness and contrast changes between the video and the photo
+function nccPrep(t) { let m = 0; for (const q of t) m += q; m /= t.length; let v = 0; const z = new Float32Array(t.length); for (let i = 0; i < t.length; i++) { z[i] = t[i] - m; v += z[i] * z[i]; } return {z, n: Math.sqrt(v) || 1}; }
+function integral2(a, W, H) {
+  const I = new Float64Array((W+1)*(H+1)), I2 = new Float64Array((W+1)*(H+1));
+  for (let y = 0; y < H; y++) { let r = 0, r2 = 0; for (let x = 0; x < W; x++) { const q = a[y*W + x]; r += q; r2 += q*q; I[(y+1)*(W+1) + x+1] = I[y*(W+1) + x+1] + r; I2[(y+1)*(W+1) + x+1] = I2[y*(W+1) + x+1] + r2; } }
+  return {I, I2};
+}
+function nccAt(a, W, S, T, tw, th, x, y) {
+  const s = W + 1, n = tw * th;
+  const sum = S.I[(y+th)*s + x+tw] - S.I[y*s + x+tw] - S.I[(y+th)*s + x] + S.I[y*s + x];
+  const sum2 = S.I2[(y+th)*s + x+tw] - S.I2[y*s + x+tw] - S.I2[(y+th)*s + x] + S.I2[y*s + x];
+  const sd = Math.sqrt(Math.max(1e-6, sum2 - sum * sum / n));
+  let c = 0;
+  for (let j = 0; j < th; j++) { const row = (y + j) * W + x, tr = j * tw; for (let i = 0; i < tw; i++) c += T.z[tr + i] * a[row + i]; }
+  return c / (T.n * sd);
+}
+// find where `ref` (a picture of the framed area) appears in `img`, at any size: coarse search
+// over sizes and positions with a tiny template, then a finer pass around the best few
+function findIn(ref, img) {
+  const IW = img.naturalWidth || img.width, IH = img.naturalHeight || img.height, ra = ref.width / ref.height;
+  const cands = [];
+  const tw = 32, th = Math.max(8, Math.round(tw / ra)), T = nccPrep(greyOf(ref, 0, 0, ref.width, ref.height, tw, th));
+  for (let frac = .14; frac <= 1.001; frac *= 1.07) {
+    const W = Math.round(tw / Math.min(1, frac)), H = Math.round(W * IH / IW);
+    if (th > H) continue;
+    const a = greyOf(img, 0, 0, IW, IH, W, H), S = integral2(a, W, H);
+    for (let y = 0; y + th <= H; y += 2) for (let x = 0; x + tw <= W; x += 2) {
+      const v = nccAt(a, W, S, T, tw, th, x, y);
+      if (cands.length < 4 || v > cands[cands.length - 1].v) {
+        cands.push({v, frac: Math.min(1, frac), x: x / W, y: y / H}); cands.sort((p, q) => q.v - p.v);
+        // keep only distinct candidates
+        for (let i = 1; i < cands.length; i++) for (let j = 0; j < i; j++) if (Math.abs(cands[i].x - cands[j].x) < .03 && Math.abs(cands[i].y - cands[j].y) < .03 && Math.abs(cands[i].frac / cands[j].frac - 1) < .1) { cands.splice(i, 1); i--; break; }
+        if (cands.length > 4) cands.length = 4;
+      }
+    }
+  }
+  // finer pass: a bigger template, nearby sizes, every position near each candidate
+  const fw = 72, fh = Math.max(8, Math.round(fw / ra)), F = nccPrep(greyOf(ref, 0, 0, ref.width, ref.height, fw, fh));
+  let best = null;
+  for (const c of cands) for (const k of [.95, .975, 1, 1.025, 1.05]) {
+    const frac = Math.min(1, c.frac * k), W = Math.round(fw / frac), H = Math.round(W * IH / IW);
+    if (fh > H) continue;
+    const a = greyOf(img, 0, 0, IW, IH, W, H), S = integral2(a, W, H);
+    const cx = Math.round(c.x * W), cy = Math.round(c.y * H), R = Math.ceil(W / 32 * 2) + 2;
+    for (let y = Math.max(0, cy - R); y <= Math.min(H - fh, cy + R); y++) for (let x = Math.max(0, cx - R); x <= Math.min(W - fw, cx + R); x++) {
+      const v = nccAt(a, W, S, F, fw, fh, x, y);
+      if (!best || v > best.v) best = {v, x: x / W * IW, y: y / H * IH, w: frac * IW, h: frac * IW / ra};
+    }
+  }
+  return best;
+}
+function startHQ(r) {
+  // what was framed, with some surroundings for a surer match, plus the shot's place inside it
+  const [sw, sh] = dims(), ex = .25;
+  const cx = Math.max(0, r.x - r.w * ex), cy = Math.max(0, r.y - r.h * ex);
+  const cw = Math.min(1 - cx, r.w * (1 + 2 * ex)), ch = Math.min(1 - cy, r.h * (1 + 2 * ex));
+  const snap = (b, maxW) => { const k = Math.min(1, maxW / (b.w * sw)), c = document.createElement('canvas'); c.width = Math.max(8, Math.round(b.w * sw * k)); c.height = Math.max(8, Math.round(b.h * sh * k)); c.getContext('2d').drawImage(src, b.x * sw, b.y * sh, b.w * sw, b.h * sh, 0, 0, c.width, c.height); return c; };
+  hqPending = {ctx: snap({x: cx, y: cy, w: cw, h: ch}, 400), shot: snap(r, 300), inner: {x: (r.x - cx) / cw, y: (r.y - cy) / ch, w: r.w / cw, h: r.h / ch}, zoom: shownZoom() * (view().w / r.w)};
+  hint('Take the photo in the camera. Keep the same view, or zoom out a little', 'y');
+  $('hqfile').click();
+}
+$('hqfile').addEventListener('cancel', () => { hqPending = null; hint('No photo taken', 'y'); restartCamIfNeeded(); });
+$('hqfile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  const pend = hqPending; hqPending = null;
+  restartCamIfNeeded();
+  if (!f || !pend) return;
+  hint('Finding your frame in the photo…', 'y');
+  const img = new Image(); img.src = URL.createObjectURL(f);
+  try { await img.decode(); } catch (err) { hint('That photo couldn’t be opened', 'y'); return; }
+  await new Promise(r => setTimeout(r, 30));
+  const IW = img.naturalWidth, IH = img.naturalHeight;
+  const rect = locate(pend, img);
+  const full = () => { const f2 = document.createElement('canvas'); f2.width = IW; f2.height = IH; f2.getContext('2d').drawImage(img, 0, 0); return f2; };
+  let c, note;
+  if (rect) {
+    c = document.createElement('canvas'); c.width = Math.round(rect.w); c.height = Math.round(rect.h);
+    c.getContext('2d').drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, c.width, c.height);
+    note = 'Shot with the iPhone camera, cropped to your frame.';
+  } else {
+    c = full();
+    note = 'Couldn’t find your frame in this photo, so here’s all of it.';
+  }
+  hqFull = rect ? full() : null;
+  URL.revokeObjectURL(img.src);
+  lastShot = {canvas: c, when: new Date(), zoom: pend.zoom};
+  $('thumb').style.backgroundImage = `url(${scaled(c, 96).toDataURL('image/jpeg', .8)})`;
+  openEditor();
+  $('rmsg').textContent = note;
+  if (hqFull) $('rmsg').insertAdjacentHTML('beforeend', ' <button type="button" id="usefull" class="link">Use the full photo</button>');
+});
+let hqFull = null;
+$('rmsg').addEventListener('click', e => {
+  if (e.target.id !== 'usefull' || !hqFull || !lastShot) return;
+  lastShot.canvas = hqFull; hqFull = null; lastShot.ed = null; openEditor();
+  $('rmsg').textContent = 'Showing the full iPhone photo.';
+});
+// where the framed shot is in the iPhone photo: match the frame with its surroundings (more to go on),
+// or, when those run off the edge of the photo, the frame alone. Scores are edge correlations:
+// in tests a real match scored 0.55 or more, a region that isn't in the photo about 0.25.
+function locate(pend, img) {
+  const IW = img.naturalWidth || img.width, IH = img.naturalHeight || img.height, sa = pend.shot.width / pend.shot.height;
+  let rect = null, m = findIn(pend.ctx, img);
+  if (m && m.v > .42) rect = {x: m.x + pend.inner.x * m.w, y: m.y + pend.inner.y * m.h, w: pend.inner.w * m.w, v: m.v};
+  const alone = findIn(pend.shot, img);
+  if (alone && alone.v > .42 && (!rect || alone.v > rect.v + .08)) rect = {x: alone.x, y: alone.y, w: alone.w, v: alone.v};
+  if (!rect) return null;
+  rect.h = rect.w / sa;                                     // the shot's own shape
+  const k = Math.min(1, IW / rect.w, IH / rect.h); rect.w *= k; rect.h *= k;
+  rect.x = Math.max(0, Math.min(IW - rect.w, rect.x)); rect.y = Math.max(0, Math.min(IH - rect.h, rect.y));
+  return rect;
+}
+// iOS can stop this page's camera while the real camera is open; start it again when back
+function restartCamIfNeeded() {
+  setTimeout(() => { if (live && (!vtrack || vtrack.readyState === 'ended' || vtrack.muted)) { stopCam(); startCam(); } }, 400);
+}
+
 let shooting = false;
 $('shut').addEventListener('click', async () => {
   if (!src || shooting) return;
+  if (hq && live) {
+    const r = box && ['sizing', 'locked', 'centering'].includes(state) ? box : view();
+    startHQ(r); return;
+  }
   const [sw, sh] = dims(); if (!sw) return;
   const r = box && ['sizing', 'locked', 'centering'].includes(state) ? box : view();
   const x = Math.max(0, r.x * sw), y = Math.max(0, r.y * sh), w = Math.min(sw - x, r.w * sw), h = Math.min(sh - y, r.h * sh);
