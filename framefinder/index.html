@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Frame finder</title>
-<meta name="claude:search" content="A camera app that scans the scene, suggests the best-composed frame as a yellow box you can resize, then coaches you to move the phone until the frame is centred and zooms in to it automatically. Finds faces, people and pets so they are framed well. Works like a composition coach or smart viewfinder; you can also try it on a photo.">
+<meta name="claude:search" content="A camera app that scans the scene, suggests the best-composed frame as a yellow box you can resize, then coaches you to move the phone until the frame is centred and zooms in to it automatically. Finds faces, people, animals and boats so they are framed well, and offers film-style looks and a white border after the shot. Works like a composition coach or smart viewfinder; you can also try it on a photo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -29,9 +29,9 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .opts button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);background:#2c2700}
 #hint{text-align:center;font-size:13px;min-height:19px;margin:10px 16px 0;color:var(--mute)}
 #hint.y{color:var(--acc)}#hint.g{color:var(--ok)}
-.zooms{display:flex;justify-content:center;gap:8px;margin:10px 0 4px}
-.zooms button{width:44px;height:44px;border-radius:50%;background:var(--chip);border:0;color:#cfcac2;font-size:12px;font-weight:600}
-.zooms button[aria-pressed=true]{color:var(--acc);background:#2c2700}
+.zooms{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:6px;pointer-events:none}
+.zooms button{pointer-events:auto;min-width:40px;height:40px;padding:0 6px;border-radius:999px;background:rgba(20,20,20,.62);border:0;color:#e9e5dd;font-size:12px;font-weight:600;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.zooms button[aria-pressed=true]{color:var(--acc)}
 .bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:10px 32px 18px}
 #thumb{justify-self:start;width:46px;height:46px;border-radius:10px;background:#222 center/cover no-repeat;border:1px solid #333}
 #shut{width:74px;height:74px;border-radius:50%;border:4px solid #fff;background:none;padding:4px}
@@ -44,11 +44,17 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #act.scan .ring{display:block}
 @keyframes spin{to{transform:rotate(360deg)}}
 #file{display:none}
-#review{position:fixed;inset:0;z-index:5;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px}
+#review{position:fixed;inset:0;z-index:5;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(16px + env(safe-area-inset-top)) 0 calc(16px + env(safe-area-inset-bottom))}
 #review.on{display:flex}
-#review img{display:block;max-width:100%;max-height:68vh;border:6px solid #f6f3ec;border-radius:2px;box-shadow:0 18px 40px #000}
-#review .row{display:flex;gap:12px}
-#review .row button{min-height:44px;padding:0 26px;border-radius:999px;border:0;background:var(--chip);font-weight:600}
+#rvc{display:block;max-width:calc(100% - 32px);max-height:58vh;box-shadow:0 18px 40px #000}
+.looks{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;max-width:100%;padding:4px 16px}
+.looks button{flex:none;scroll-snap-align:center;background:none;border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.looks canvas{display:block;width:60px;height:60px;object-fit:cover;border-radius:8px;border:2px solid transparent}
+.looks button[aria-pressed=true]{color:var(--acc)}
+.looks button[aria-pressed=true] canvas{border-color:var(--acc)}
+#review .row{display:flex;gap:10px}
+#review .row button{min-height:44px;padding:0 22px;border-radius:999px;border:0;background:var(--chip);font-weight:600}
+#review .row #border[aria-pressed=true]{color:var(--acc);background:#2c2700}
 #review .row #save{background:var(--acc);color:#111}
 #rmsg{color:var(--mute);font-size:13px;min-height:18px;margin:0;text-align:center}
 .note{color:var(--mute);font-size:12px;text-align:center;margin:6px 24px 24px}
@@ -68,13 +74,12 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   <div id="wrap">
     <canvas id="stage"></canvas>
     <div id="hud"></div>
+    <div class="zooms" id="zooms"></div>
     <div id="flash"></div>
   </div>
 
   <div class="opts" id="opts"></div>
   <p id="hint">Tap ✦ to scan a new scene</p>
-  <div class="zooms" id="zooms"></div>
-
   <div class="bar">
     <button type="button" id="thumb" aria-label="Last photo"></button>
     <button type="button" id="shut" aria-label="Take photo"><span></span></button>
@@ -85,11 +90,13 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   <p class="note">The first scene is a drawn demo. Tap Camera to use your phone. Everything runs on your device.</p>
 </main>
 
-<div id="review" role="dialog" aria-label="Your photo">
-  <img id="shot" alt="Your framed photo">
+<div id="review" role="dialog" aria-label="Edit your photo">
+  <canvas id="rvc" role="img" aria-label="Your framed photo"></canvas>
+  <div class="looks" id="looks"></div>
   <p id="rmsg"></p>
   <div class="row">
     <button type="button" id="del">Delete</button>
+    <button type="button" id="border" aria-pressed="false">Border</button>
     <button type="button" id="save">Save</button>
   </div>
 </div>
@@ -101,7 +108,7 @@ const cv = $('stage'), ctx = cv.getContext('2d');
 const an = document.createElement('canvas'), actx = an.getContext('2d', {willReadFrequently: true});
 const tk = document.createElement('canvas'), tctx = tk.getContext('2d', {willReadFrequently: true});
 const ASPECTS = [['3:4', 3/4], ['4:5', 4/5], ['1:1', 1], ['9:16', 9/16], ['4:3', 4/3]];
-const ZOOMS = [1, 2, 4];
+const ZOOMS = [.5, 1, 2, 5, 8];          // shown zoom values, like the iPhone camera
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0';
 const ICON = {
   scan: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 2l1.8 5.2L17 9l-5.2 1.8L10 16l-1.8-5.2L3 9l5.2-1.8z"/><path d="M18 13l.9 2.6 2.6.9-2.6.9L18 20l-.9-2.6-2.6-.9 2.6-.9z"/></svg>',
@@ -118,6 +125,10 @@ let zoom = 1, zc = {x: .5, y: .5}, anim = null;
 let faceDet = null, objDet = null, dets = [], prevL = null;
 let lastT = 0, touchedAt = 0, centeredAt = 0, roll = null, drag = null, scanAt = 0;
 let lastShot = null, options = [], opt = 0;
+// lens: hw = the camera zooms itself (switching lenses on iPhone); base = shown zoom at hardware zoom 1
+let lens = {hw: false, base: 1, min: 1, max: 1, label: ''}, hwZoom = 1, vtrack = null;
+const shownZoom = () => lens.base * hwZoom * zoom;
+const maxShown = () => lens.hw ? lens.base * lens.max : lens.base * 8;
 
 const dims = () => [src.videoWidth || src.naturalWidth || src.width, src.videoHeight || src.naturalHeight || src.height];
 
@@ -148,16 +159,28 @@ function setState(s) {
   if (s === 'framed') hint(live ? 'Framed. Take the shot' : 'Framed. Tap the shutter to save it', 'g');
   renderZooms();
   const show = options.length > 1 && ['sizing', 'locked', 'centering'].includes(s);
-  $('opts').innerHTML = show ? options.map((o, i) => `<button type="button" data-i="${i}" aria-pressed="${i === opt}">${i ? 'Shot ' + (i + 1) : 'Best shot'}${o.whole ? ' · 1x' : ' · ' + (baseView().w / o.w).toFixed(1) + 'x'}</button>`).join('') : '';
+  $('opts').innerHTML = show ? options.map((o, i) => `<button type="button" data-i="${i}" aria-pressed="${i === opt}">${i ? 'Shot ' + (i + 1) : 'Best shot'}${' · ' + (shownZoom() * view().w / o.w).toFixed(1) + 'x'}</button>`).join('') : '';
+}
+function applyHw(z) {
+  hwZoom = Math.min(lens.max, Math.max(lens.min, z));
+  if (vtrack) vtrack.applyConstraints({advanced: [{zoom: hwZoom}]}).catch(() => {});
+}
+function setShownZoom(d) {           // real lens zoom where the camera allows it, the rest digital
+  zc = {x: .5, y: .5};
+  if (lens.hw) { applyHw(d / lens.base); zoom = Math.max(1, d / (lens.base * hwZoom)); }
+  else zoom = Math.max(1, d / lens.base);
 }
 function renderZooms() {
-  const custom = !ZOOMS.some(z => Math.abs(z - zoom) < .05);
-  const list = custom ? [...ZOOMS, zoom].sort((a, b) => a - b) : ZOOMS;
-  $('zooms').innerHTML = list.map(z => `<button type="button" data-z="${z}" aria-pressed="${Math.abs(z - zoom) < .05}">${Number.isInteger(z) ? z + 'x' : z.toFixed(1) + '×'}</button>`).join('');
+  const cur = shownZoom(), lo = lens.base * (lens.hw ? lens.min : 1) - .01;
+  let list = ZOOMS.filter(z => z >= lo && z <= maxShown() + .01);
+  const custom = !list.some(z => Math.abs(z - cur) < .05);
+  if (custom) list = [...list, cur].sort((a, b) => a - b);
+  const lab = z => z < 1 ? '.' + Math.round(z * 10) + 'x' : Number.isInteger(z) ? z + 'x' : z.toFixed(1) + '×';
+  $('zooms').innerHTML = list.map(z => `<button type="button" data-z="${z}" aria-pressed="${Math.abs(z - cur) < .05}">${lab(z)}</button>`).join('');
 }
 $('zooms').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !src) return;
-  box = shown = null; anim = null; zoom = +b.dataset.z; zc = {x: .5, y: .5}; setState('idle');
+  box = shown = null; anim = null; setShownZoom(+b.dataset.z); setState('idle');
 });
 $('opts').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -230,7 +253,8 @@ function analyze(v) {
   // people, faces and pets (in this view's cell units) pull the frame towards them
   const P = dets.map(q => ({...q, x0: (q.x - v.x) / v.w * W, y0: (q.y - v.y) / v.h * H, x1: (q.x + q.w - v.x) / v.w * W, y1: (q.y + q.h - v.y) / v.h * H}));
   for (const p of P) {
-    const boost = (p.kind === 'face' ? 1.6 : p.kind === 'body' ? .7 : .6) * p.c;
+    // faces are small and precise, so they pull hard; body/animal boxes include background, so only a little
+    const boost = (p.kind === 'face' ? 1.6 : p.kind === 'body' ? .3 : .2) * p.c;
     for (let y = Math.max(0, Math.floor(p.y0)); y < Math.min(H, Math.ceil(p.y1)); y++)
       for (let x = Math.max(0, Math.floor(p.x0)); x < Math.min(W, Math.ceil(p.x1)); x++) S[y*W + x] += boost;
   }
@@ -238,6 +262,8 @@ function analyze(v) {
   const faces = P.filter(p => p.kind === 'face');
 
   const SI = integral(S, W, H), total = rectSum(SI, W, 0, 0, W, H) || 1;
+  // with real lenses a tight frame stays sharp, so zooming costs almost nothing
+  const zoomCost = lens.hw ? .006 : .04;
   const cellAspect = aspect * (H / (v.h * sh)) / (W / (v.w * sw));   // frame shape in cell units
   const scoreAt = (x0, y0, cw, ch, s) => {
     let tw = 0, ww = 0;
@@ -268,15 +294,16 @@ function analyze(v) {
       } else {
         const own = faces.find(q => (q.x0 + q.x1) / 2 > p.x0 && (q.x0 + q.x1) / 2 < p.x1 && (q.y0 + q.y1) / 2 > p.y0 && (q.y0 + q.y1) / 2 < p.y1);
         pen += (own && inFrac(own) >= .97 ? .12 : .6) * cut;
-        bonus += .6 * f * p.c;
+        bonus += .8 * f * p.c;                                   // keep the whole subject in
       }
     }
     // zooming in costs a little: a web camera can only crop, so tight frames lose detail
-    return dens + .1 * kept - .55 * edge - .04 * (1 / s - 1) - pen + bonus;
+    return dens + .1 * kept - .55 * edge - zoomCost * (1 / s - 1) - pen + bonus;
   };
   // every candidate, from the whole view (1x) down to about 3.3x
   const all = [];
-  for (const s of [1, .84, .7, .58, .48, .39, .3]) {
+  const minS = shownZoom() / maxShown();          // don't suggest more zoom than the camera can give
+  for (const s of [1, .84, .7, .58, .48, .39, .3, .24, .19, .15, .12].filter(q => q >= minS - .001)) {
     let ch = Math.round(H * s), cw = Math.round(ch * cellAspect);
     if (cw > W) { cw = W; ch = Math.round(cw / cellAspect); }
     if (ch > H) ch = H;
@@ -314,7 +341,7 @@ function detect() {
   const out = [], add = (kind, d) => { const b = d.boundingBox; out.push({kind, c: d.categories?.[0]?.score ?? 1, x: b.originX / sw, y: b.originY / sh, w: b.width / sw, h: b.height / sh}); };
   try {
     for (const d of faceDet.detect(src).detections) add('face', d);
-    for (const d of objDet.detect(src).detections) add(d.categories[0].categoryName === 'person' ? 'body' : 'pet', d);
+    for (const d of objDet.detect(src).detections) add(d.categories[0].categoryName === 'person' ? 'body' : 'subject', d);
   } catch (e) { return; }
   dets = out;
 }
@@ -331,7 +358,7 @@ async function initDetectors() {
     };
     [faceDet, objDet] = await Promise.all([
       make(m.FaceDetector, 'blaze_face_short_range.tflite', {minDetectionConfidence: .5}),
-      make(m.ObjectDetector, 'efficientdet_lite0.tflite', {scoreThreshold: .4, maxResults: 6, categoryAllowlist: ['person', 'dog', 'cat']})
+      make(m.ObjectDetector, 'efficientdet_lite0.tflite', {scoreThreshold: .4, maxResults: 6, categoryAllowlist: ['person', 'dog', 'cat', 'bird', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe', 'boat', 'bicycle', 'motorcycle']})
     ]);
     $('hud').textContent = '';
   } catch (e) {
@@ -389,13 +416,22 @@ function animateTo(z, c, ms, done) {
   anim = {z0: zoom, z1: z, c0: {...zc}, c1: c, t0: performance.now(), ms, done};
 }
 function startFraming() {
-  const b = baseView();
-  const z = Math.min(8, Math.max(1, b.w / box.w));
+  const v = view();
+  const z = Math.min(maxShown() / (lens.base * hwZoom), Math.max(1, zoom * v.w / box.w));
   setState('framing');
-  animateTo(z, {x: box.x + box.w/2, y: box.y + box.h/2}, 900, () => { box = shown = null; setState('framed'); });
+  animateTo(z, {x: box.x + box.w/2, y: box.y + box.h/2}, 900, () => {
+    box = shown = null;
+    if (lens.hw && live) {            // hand the zoom over to the real lens
+      const want = hwZoom * zoom;
+      applyHw(want);
+      zoom = Math.max(1, want / hwZoom); zc = {x: .5, y: .5};
+    }
+    setState('framed');
+  });
 }
 function unframe() {
   box = shown = null;
+  if (lens.hw && live) { applyHw(lens.min); zoom = 1; zc = {x: .5, y: .5}; setState('idle'); return; }
   setState('unframing');
   animateTo(1, {x: .5, y: .5}, 500, () => { setState('idle'); if (!live) scan(); });
 }
@@ -523,7 +559,28 @@ async function startCam() {
     if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) DeviceMotionEvent.requestPermission().catch(() => {});
   } catch (e) {}
   try {
-    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 3840}, height: {ideal: 2160}}, audio: false});
+    const size = {width: {ideal: 3840}, height: {ideal: 2160}};
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', ...size}, audio: false});
+    // iPhones list their lenses by name once the camera is allowed; the "Triple" or
+    // "Dual Wide" camera starts on the 0.5x ultra-wide and switches lenses as it zooms
+    try {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      const want = devs.find(d => /triple/i.test(d.label)) || devs.find(d => /dual wide/i.test(d.label)) || devs.find(d => /ultra ?wide/i.test(d.label));
+      if (want && stream.getVideoTracks()[0].getSettings().deviceId !== want.deviceId) {
+        for (const t of stream.getTracks()) t.stop();
+        stream = await navigator.mediaDevices.getUserMedia({video: {deviceId: {exact: want.deviceId}, ...size}, audio: false});
+      }
+    } catch (e) {}
+    vtrack = stream.getVideoTracks()[0];
+    const caps = vtrack.getCapabilities?.() || {}, label = vtrack.label || '';
+    const wide = /triple|dual wide|ultra ?wide/i.test(label);
+    lens = caps.zoom && caps.zoom.max > caps.zoom.min
+      ? {hw: true, base: (wide ? .5 : 1) / caps.zoom.min, min: caps.zoom.min, max: Math.min(caps.zoom.max, caps.zoom.min * 30), label}
+      : {hw: false, base: wide ? .5 : 1, min: 1, max: 1, label};
+    hwZoom = lens.min;
+    if (lens.hw) applyHw(lens.min);
+    $('hud').textContent = (label || 'Camera') + (lens.hw ? ' · lens zoom on' : ' · digital zoom');
+    setTimeout(() => { if ($('hud').textContent.includes('zoom')) $('hud').textContent = ''; }, 4000);
     const v = document.createElement('video');
     v.playsInline = true; v.muted = true; v.srcObject = stream; await v.play();
     src = v; live = true; box = shown = null; zoom = 1; zc = {x: .5, y: .5}; anim = null; prevL = null;
@@ -535,7 +592,8 @@ async function startCam() {
 }
 function stopCam() {
   if (stream) for (const t of stream.getTracks()) t.stop();
-  stream = null; live = false;
+  stream = null; live = false; vtrack = null;
+  lens = {hw: false, base: 1, min: 1, max: 1, label: ''}; hwZoom = 1;
   $('cam').setAttribute('aria-pressed', 'false');
 }
 addEventListener('devicemotion', e => {
@@ -568,30 +626,113 @@ $('shut').addEventListener('click', () => {
   c.getContext('2d').drawImage(src, x, y, w, h, 0, 0, c.width, c.height);
   const fl = $('flash'); fl.style.transition = 'none'; fl.style.opacity = .8;
   requestAnimationFrame(() => { fl.style.transition = ''; fl.style.opacity = 0; });
-  c.toBlob(b => {
-    if (lastShot) URL.revokeObjectURL(lastShot.url);
-    lastShot = {blob: b, url: URL.createObjectURL(b)};
-    $('thumb').style.backgroundImage = `url(${lastShot.url})`;
-    openReview();
-  }, 'image/jpeg', .93);
+  lastShot = {canvas: c, look: 0, border: false, when: new Date()};
+  const th = scaled(c, 96);
+  $('thumb').style.backgroundImage = `url(${th.toDataURL('image/jpeg', .8)})`;
+  openReview();
 });
+
+/* film looks: per-channel curves [lift, gain, gamma], contrast, saturation, vignette, grain */
+const LOOKS = [
+  {n: 'Natural'},
+  {n: 'Cinema', r: [0, .97, 1.06], g: [.03, .97, 1], b: [.08, .92, .94], c: .4, s: .82, v: .18},
+  {n: 'Golden', r: [.04, 1, .9], g: [.02, .97, .97], b: [0, .84, 1.06], c: .15, s: 1.12, v: .22},
+  {n: 'Faded', r: [.13, .95, 1], g: [.12, .93, 1], b: [.11, .9, 1], s: .72, gr: .035},
+  {n: 'Coast', r: [0, .93, 1.05], g: [.02, .98, 1], b: [.05, 1, .93], c: .25, s: .95},
+  {n: 'Film', r: [.03, 1, .96], g: [.06, .97, 1], b: [.07, .9, 1.03], c: .3, s: 1.05, v: .25, gr: .05},
+  {n: 'Mono', r: [.02, .98, 1], g: [.02, .98, 1], b: [.02, .98, 1], c: .45, mono: true, v: .2, gr: .04}
+];
+function lut([lift, gain, gamma] = [0, 1, 1], c = 0) {
+  const t = new Uint8ClampedArray(256);
+  for (let i = 0; i < 256; i++) {
+    let x = Math.pow(i / 255, gamma);
+    x = x * (1 - c) + c * x * x * (3 - 2 * x);
+    t[i] = (lift + (gain - lift) * x) * 255;
+  }
+  return t;
+}
+function scaled(src, maxSide) {
+  const k = Math.min(1, maxSide / Math.max(src.width, src.height));
+  const c = document.createElement('canvas'); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+function withLook(src, L) {
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d'); g.drawImage(src, 0, 0);
+  if (L.n === 'Natural') return c;
+  const im = g.getImageData(0, 0, c.width, c.height), d = im.data, w = c.width, h = c.height;
+  const R = lut(L.r, L.c), G = lut(L.g, L.c), B = lut(L.b, L.c), sat = L.s ?? 1, vig = L.v || 0, gr = (L.gr || 0) * 255;
+  for (let y = 0, i = 0; y < h; y++) {
+    const dy = (y / h - .5) * 2;
+    for (let x = 0; x < w; x++, i += 4) {
+      let r = R[d[i]], gg = G[d[i+1]], b = B[d[i+2]];
+      const l = .299 * r + .587 * gg + .114 * b;
+      if (L.mono) r = gg = b = l;
+      else if (sat !== 1) { r = l + (r - l) * sat; gg = l + (gg - l) * sat; b = l + (b - l) * sat; }
+      let f = 1;
+      if (vig) { const dx = (x / w - .5) * 2; f = 1 - vig * (dx * dx + dy * dy) / 2; }
+      const n = gr ? (Math.random() - .5) * gr : 0;
+      d[i] = r * f + n; d[i+1] = gg * f + n; d[i+2] = b * f + n;
+    }
+  }
+  g.putImageData(im, 0, 0);
+  return c;
+}
+function withBorder(src, when) {
+  const pad = Math.round(src.width * .045), foot = Math.round(src.width * .15);
+  const c = document.createElement('canvas'); c.width = src.width + pad * 2; c.height = src.height + pad + foot;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f6f3ec'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(src, pad, pad);
+  const fs = Math.max(10, Math.round(src.width * .03));
+  g.fillStyle = '#6b675f'; g.font = `500 ${fs}px Inter, system-ui, sans-serif`; g.textBaseline = 'middle';
+  g.textAlign = 'left'; g.fillText(when.toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'}), pad, src.height + pad + foot / 2);
+  g.textAlign = 'right'; g.fillText('Frame finder', c.width - pad, src.height + pad + foot / 2);
+  return c;
+}
+function finished(maxSide) {
+  const base = maxSide ? scaled(lastShot.canvas, maxSide) : lastShot.canvas;
+  const looked = withLook(base, LOOKS[lastShot.look]);
+  return lastShot.border ? withBorder(looked, lastShot.when) : looked;
+}
+function paintReview() {
+  const out = finished(1400), c = $('rvc');
+  c.width = out.width; c.height = out.height; c.getContext('2d').drawImage(out, 0, 0);
+  for (const b of $('looks').children) b.setAttribute('aria-pressed', +b.dataset.i === lastShot.look);
+  $('border').setAttribute('aria-pressed', lastShot.border);
+}
 function openReview() {
   if (!lastShot) return;
-  $('shot').src = lastShot.url; $('rmsg').textContent = '';
+  const tiny = scaled(lastShot.canvas, 140);
+  $('looks').innerHTML = LOOKS.map((L, i) => `<button type="button" data-i="${i}" aria-pressed="false"><canvas width="1" height="1"></canvas>${L.n}</button>`).join('');
+  [...$('looks').children].forEach((b, i) => { const t = withLook(tiny, LOOKS[i]), cc = b.firstChild; cc.width = t.width; cc.height = t.height; cc.getContext('2d').drawImage(t, 0, 0); });
+  $('rmsg').textContent = '';
   $('review').classList.add('on');
+  paintReview();
 }
+$('looks').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  lastShot.look = +b.dataset.i; paintReview();
+});
+$('border').addEventListener('click', () => { lastShot.border = !lastShot.border; paintReview(); });
 $('thumb').addEventListener('click', openReview);
 $('del').addEventListener('click', () => {
-  if (lastShot) URL.revokeObjectURL(lastShot.url);
   lastShot = null; $('thumb').style.backgroundImage = '';
   $('review').classList.remove('on');
 });
 $('save').addEventListener('click', async () => {
-  const file = new File([lastShot.blob], `framed-${Date.now()}.jpg`, {type: 'image/jpeg'});
+  $('rmsg').textContent = 'Preparing…';
+  await new Promise(r => setTimeout(r, 30));
+  const blob = await new Promise(r => finished(0).toBlob(r, 'image/jpeg', .93));
+  const file = new File([blob], `framed-${Date.now()}.jpg`, {type: 'image/jpeg'});
+  $('rmsg').textContent = '';
   try {
     if (navigator.canShare?.({files: [file]})) { await navigator.share({files: [file]}); $('review').classList.remove('on'); return; }
   } catch (e) { if (e.name === 'AbortError') return; }
-  $('rmsg').textContent = 'Press and hold the photo, then choose Save to Photos.';
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  $('rmsg').textContent = 'If nothing was saved, press and hold the photo, then choose Save to Photos.';
 });
 $('review').addEventListener('click', e => { if (e.target === $('review')) $('review').classList.remove('on'); });
 
