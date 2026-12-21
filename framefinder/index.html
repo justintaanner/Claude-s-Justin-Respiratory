@@ -1434,6 +1434,27 @@ const fresh = () => ({look: 0, amt: 100,
   adj: Object.fromEntries(ADJUST.map(([k]) => [k, 0])),
   fx: {...Object.fromEntries(EFFECTS.map(([k]) => [k, 0])), grainSize: 30},
   frame: 'none', date: false});
+// the slider settings a look brings with it, at full strength
+function presetOf(L) {
+  if (!L.lut) return {adj: {}, fx: {}};
+  const adj = {}, fx = {};
+  if (L.s !== 1) adj.saturation = Math.round((L.s - 1) * 100);
+  if (L.gr) fx.grain = Math.round(L.gr * 500);
+  if (L.v) fx.vignette = Math.round(L.v / .7 * 100);
+  if (L.leak) fx.leak = 100;
+  if (L.dust) fx.dust = Math.round(L.dust * 100);
+  return {adj, fx};
+}
+// put a look's settings on the sliders (scaled by its strength), taking off the last look's first
+function setLook(st, i, amt = 100) {
+  const f = fresh(), old = presetOf(LOOKS[st.look]), nw = presetOf(LOOKS[i]);
+  for (const k in old.adj) st.adj[k] = f.adj[k];
+  for (const k in old.fx) st.fx[k] = f.fx[k];
+  st.look = i; st.amt = amt;
+  for (const k in nw.adj) st.adj[k] = Math.round(nw.adj[k] * amt / 100);
+  for (const k in nw.fx) st.fx[k] = Math.round(nw.fx[k] * amt / 100);
+  return st;
+}
 let ed = null, hist = [], fut = [], tab = 'looks', param = {adjust: 'exposure', effects: 'grain'}, lookOpen = false;
 
 function scaled(src, maxSide) {
@@ -1487,21 +1508,23 @@ function develop(src, st) {
   const g = c.getContext('2d'); g.drawImage(src, 0, 0);
   const L = LOOKS[st.look], a = st.adj, f = st.fx, w = c.width, h = c.height, amt = L.n === 'Natural' ? 0 : st.amt / 100;
   const u = Math.max(w, h) / 1000, R0 = rng(lastShot?.seed || 7);
-  // a measured look's saturation, as a matrix: each colour pulled towards (or pushed away from) its own grey
-  if (L.s != null && L.lut && !L.m) { const lw = [.299, .587, .114]; L.m = []; for (let j = 0; j < 3; j++) for (let c = 0; c < 3; c++) L.m.push(L.s * (j === c ? 1 : 0) + (1 - L.s) * lw[j]); L.m.push(0, 0, 0); }
-  const fitted = !!L.m;
+  // A measured look is its tone curves. Its saturation, grain, vignette, leak and dust are set on the
+  // Adjust and Effects sliders when you pick it (see presetOf), so you can see and change them there.
+  // Saturation goes in before the curves, as the look was measured: each colour pulled towards its own grey.
+  const fitted = !!L.lut;
+  if (fitted) { const s = 1 + a.saturation / 100, lw = [.299, .587, .114]; L.m = []; for (let j = 0; j < 3; j++) for (let c = 0; c < 3; c++) L.m.push(s * (j === c ? 1 : 0) + (1 - s) * lw[j]); L.m.push(0, 0, 0); }
   const [R, G, B] = curves(fitted ? LOOKS[0] : L, a, fitted ? 0 : amt);
   // a measured look: matrix then curves, as 0–255 tables per channel
   let MT = null;
-  if (fitted && amt) {
+  if (fitted) {
     const tab = l => { const t = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 255 * 16, j = Math.min(15, Math.floor(x)); t[i] = (l[j] + (l[j + 1] - l[j]) * (x - j)) * 255; } return t; };
     MT = {m: L.m, t: L.lut.map(tab)};
   }
-  const sat = 1 + ((fitted ? 1 : L.s ?? 1) - 1) * amt + a.saturation / 100, vib = a.vibrance / 100;
-  const vig = (L.v || 0) * amt + f.vignette / 100 * .7, mono = L.mono ? amt : 0, tone = L.tone;
+  const sat = fitted ? 1 : 1 + ((L.s ?? 1) - 1) * amt + a.saturation / 100, vib = a.vibrance / 100;
+  const vig = (fitted ? 0 : (L.v || 0) * amt) + f.vignette / 100 * .7, mono = L.mono ? amt : 0, tone = L.tone;
   const grade = a.grading / 100, sp = L.sp;
   const hal = (L.hal || 0) * amt + f.halation / 100, glow = (L.glow || 0) * amt + f.glow / 100, sharp = a.sharpen / 100;
-  const touched = amt || ADJUST.some(([k]) => a[k]) || vig || hal || glow;
+  const touched = amt || fitted || ADJUST.some(([k]) => a[k]) || vig || hal || glow;
   if (touched) {
     const im = g.getImageData(0, 0, w, h), d = im.data;
     const big = hal || glow ? blurred(src, Math.max(8, Math.round(Math.max(w, h) / 40))) : null;
@@ -1515,8 +1538,11 @@ function develop(src, st) {
         if (MT) {
           const m = MT.m, x = r0 / 255, y2 = g0 / 255, z = b0 / 255;
           const q = c => { let v = x * m[c] + y2 * m[3 + c] + z * m[6 + c] + m[9 + c]; v = v < 0 ? 0 : v > 1 ? 1 : v; const o = MT.t[c][(v * 255 + .5) | 0]; return o < 0 ? 0 : o > 255 ? 255 : o; };
+          // the saturated colour, then the curves on top of it at the look's strength
+          const sr = x * m[0] + y2 * m[3] + z * m[6], sg = x * m[1] + y2 * m[4] + z * m[7], sb = x * m[2] + y2 * m[5] + z * m[8];
+          const pr = (sr < 0 ? 0 : sr > 1 ? 1 : sr) * 255, pg = (sg < 0 ? 0 : sg > 1 ? 1 : sg) * 255, pb = (sb < 0 ? 0 : sb > 1 ? 1 : sb) * 255;
           const nr = q(0), ng = q(1), nb = q(2);
-          r0 = (r0 + (nr - r0) * amt + .5) | 0; g0 = (g0 + (ng - g0) * amt + .5) | 0; b0 = (b0 + (nb - b0) * amt + .5) | 0;
+          r0 = (pr + (nr - pr) * amt + .5) | 0; g0 = (pg + (ng - pg) * amt + .5) | 0; b0 = (pb + (nb - pb) * amt + .5) | 0;
         }
         let r = R[r0], gg = G[g0], b = B[b0];
         const l = .299 * r + .587 * gg + .114 * b;
@@ -1564,7 +1590,11 @@ function develop(src, st) {
     for (let j = 1; j <= n; j++) { g.globalAlpha = 1 / (j + 1); g.drawImage(copy, -off + 2 * off * j / n, 0); }
     g.globalAlpha = 1;
   }
-  if (f.leak) {                                             // warm light leak from the top-left corner
+  if (f.leak && L.leak) {                                   // the look's own light leak, as strong as the slider says
+    const [lx, ly, lr, cr, cg, cb, la] = L.leak, rg = g.createRadialGradient(lx * w, ly * h, 0, lx * w, ly * h, lr * Math.max(w, h)), k = la * f.leak / 100;
+    rg.addColorStop(0, `rgba(${cr},${cg},${cb},${k})`); rg.addColorStop(.55, `rgba(${cr},${cg},${cb},${k * .35})`); rg.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+    g.globalCompositeOperation = 'screen'; g.fillStyle = rg; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+  } else if (f.leak) {                                      // warm light leak from the top-left corner
     const rg = g.createRadialGradient(0, 0, 0, 0, 0, Math.max(w, h) * .8);
     rg.addColorStop(0, `rgba(255,120,40,${.65 * f.leak / 100})`); rg.addColorStop(.5, `rgba(255,70,30,${.25 * f.leak / 100})`); rg.addColorStop(1, 'rgba(255,60,20,0)');
     g.globalCompositeOperation = 'screen'; g.fillStyle = rg; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
@@ -1581,12 +1611,7 @@ function develop(src, st) {
       g.stroke();
     }
   }
-  if (L.leak && amt) {                                      // the look's own light leak
-    const [lx, ly, lr, cr, cg, cb, la] = L.leak, rg = g.createRadialGradient(lx * w, ly * h, 0, lx * w, ly * h, lr * Math.max(w, h));
-    rg.addColorStop(0, `rgba(${cr},${cg},${cb},${la * amt})`); rg.addColorStop(.55, `rgba(${cr},${cg},${cb},${la * amt * .35})`); rg.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
-    g.globalCompositeOperation = 'screen'; g.fillStyle = rg; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
-  }
-  const dust = Math.max(f.dust, (L.dust || 0) * amt * 100);
+  const dust = fitted ? f.dust : Math.max(f.dust, (L.dust || 0) * amt * 100);
   if (dust) {                                               // specks and a few hairs
     const r = rng((lastShot?.seed || 7) + 23), n = Math.round(dust / 100 * 160);
     for (let j = 0; j < n; j++) {
@@ -1599,7 +1624,7 @@ function develop(src, st) {
       g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + s * (r() - .5), y + s * r(), x + s * (r() - .5), y + s * r(), x + s * (r() - .5), y + s); g.stroke();
     }
   }
-  const grain = f.grain / 100 + (L.gr || 0) * amt * 5;
+  const grain = f.grain / 100 + (fitted ? 0 : (L.gr || 0) * amt * 5);
   if (grain) {                                              // film grain: soft noise, bigger with Size
     const cell = 1 + f.grainSize / 100 * 3 * Math.max(1, u), nw = Math.max(1, Math.round(w / cell)), nh = Math.max(1, Math.round(h / cell));
     const nc = document.createElement('canvas'); nc.width = nw; nc.height = nh;
@@ -1735,7 +1760,7 @@ function panel() {
       <div class="strip">${LOOKS.map((q, i) => `<button type="button" class="tile" data-look="${i}" aria-pressed="${ed.look === i}" aria-label="${q.n}${ed.look === i && i ? ', tap again for strength' : ''}"><span class="th"><canvas></canvas>${ed.look === i && i ? `<i>${icon('sliders')}</i>` : ''}</span><span>${q.n}</span></button>`).join('')}</div>`;
     if (!tiles || tiles.shot !== lastShot) {
       const tiny = scaled(lastShot.canvas, 140);
-      tiles = {shot: lastShot, c: LOOKS.map((q, i) => develop(tiny, {...fresh(), look: i}))};
+      tiles = {shot: lastShot, c: LOOKS.map((q, i) => develop(tiny, setLook(fresh(), i)))};
     }
     P.querySelectorAll('.tile canvas').forEach((cc, i) => { const t = tiles.c[i]; cc.width = t.width; cc.height = t.height; cc.getContext('2d').drawImage(t, 0, 0); });
   } else if (tab === 'adjust' || tab === 'effects') {
@@ -1769,7 +1794,7 @@ $('panel').addEventListener('click', e => {
   if (b.dataset.look) {
     const i = +b.dataset.look;
     if (i === ed.look) lookOpen = !lookOpen;              // tap the chosen look again for its strength
-    else { commit(); ed.look = i; ed.amt = 100; lookOpen = false; }
+    else { commit(); setLook(ed, i); lookOpen = false; }
   }
   else if (b.dataset.frame) { commit(); ed.frame = b.dataset.frame; }
   else if (b.dataset.p) { param[tab] = b.dataset.p; }
@@ -1781,7 +1806,7 @@ $('panel').addEventListener('input', e => {
   if (e.target.id === 'slider') {
     if (!sliding) { commit(); sliding = true; }
     const k = e.target.dataset.k, v = +e.target.value;
-    if (k === 'amt') ed.amt = v; else storeFor(k)[k] = v;
+    if (k === 'amt') setLook(ed, ed.look, v); else storeFor(k)[k] = v;
     const lab = $('panel').querySelector('.rlab b'); if (lab) lab.textContent = (v > 0 && +e.target.min < 0 ? '+' : '') + v;
     const chip = $('panel').querySelector(`.chip[data-p="${k}"]`); if (chip) chip.textContent = (k === 'grain' ? 'Grain ' : 'Size ') + v;
     paint(true);
@@ -1791,7 +1816,7 @@ $('panel').addEventListener('input', e => {
 $('panel').addEventListener('change', e => { if (e.target.id === 'slider') { sliding = false; panel(); paint(); } });
 function resetSlider(el) {                                     // double-tap a slider to reset it
   const k = el.dataset.k, f = fresh(); commit();
-  if (k === 'amt') ed.amt = 100; else storeFor(k)[k] = k in f.adj ? f.adj[k] : f.fx[k];
+  if (k === 'amt') setLook(ed, ed.look, 100); else storeFor(k)[k] = k in f.adj ? f.adj[k] : f.fx[k];
   panel(); paint();
 }
 $('panel').addEventListener('dblclick', e => { if (e.target.id === 'slider') resetSlider(e.target); });
