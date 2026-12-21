@@ -922,6 +922,7 @@ async function biggest(t) {
   }
   try { if (have) await t.applyConstraints({width: {ideal: cur.width}, height: {ideal: cur.height}}); } catch (e) {}
 }
+let srcExif = null;
 async function startCam() {
   try {   // the level line needs motion access; iPhone asks for it on a tap
     if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) DeviceMotionEvent.requestPermission().catch(() => {});
@@ -984,6 +985,7 @@ $('aioff').addEventListener('click', () => { aiKey = ''; localStorage.removeItem
 $('pick').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', e => {
   const f = e.target.files[0]; if (!f) return;
+  srcExif = null; readExif(f).then(x => { srcExif = x; });
   const img = new Image();
   img.onload = () => { useImage(img); $('pick').setAttribute('aria-pressed', 'true'); };
   img.src = URL.createObjectURL(f);
@@ -1229,10 +1231,44 @@ for (const id of ['hqfile', 'libfile']) {
   const ld = async u => { const i = new Image(); i.src = u; await i.decode(); return i; };
   try { hqPending = {ctx: await ld(saved.ctx), shot: await ld(saved.shot), inner: saved.inner, zoom: saved.zoom}; showSheet(true); } catch (e) { clearPending(); }
 })();
+/* ---------- the camera details saved inside a photo (EXIF): phone, focal length, aperture, shutter, ISO ---------- */
+async function readExif(file) {
+  try {
+    const v = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
+    if (v.getUint16(0) !== 0xFFD8) return null;                     // JPEG only
+    let o = 2;
+    while (o + 4 < v.byteLength) {
+      const m = v.getUint16(o), len = v.getUint16(o + 2);
+      if (m === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) return parseTiff(v, o + 10);
+      if ((m & 0xFF00) !== 0xFF00 || m === 0xFFDA) break;
+      o += 2 + len;
+    }
+  } catch (e) {}
+  return null;
+}
+function parseTiff(v, t) {
+  const le = v.getUint16(t) === 0x4949, u16 = p => v.getUint16(p, le), u32 = p => v.getUint32(p, le);
+  const out = {};
+  const val = (e) => {
+    const type = u16(e + 2), n = u32(e + 4), p = (type === 2 && n > 4) || ((type === 5 || type === 10) ) ? t + u32(e + 8) : e + 8;
+    if (type === 2) { let str = ''; for (let i = 0; i < n - 1; i++) str += String.fromCharCode(v.getUint8(p + i)); return str.trim(); }
+    if (type === 3) return u16(p);
+    if (type === 4) return u32(p);
+    if (type === 5) return u32(p) / (u32(p + 4) || 1);
+    if (type === 10) return v.getInt32(p, le) / (v.getInt32(p + 4, le) || 1);
+    return null;
+  };
+  const ifd = (p, tags) => { const n = u16(p); for (let i = 0; i < n; i++) { const e = p + 2 + i * 12, tag = u16(e); if (tags[tag]) out[tags[tag]] = val(e); } };
+  ifd(t + u32(t + 4), {0x10F: 'make', 0x110: 'model', 0x8769: 'exifPtr'});
+  if (out.exifPtr) ifd(t + out.exifPtr, {0x829A: 'shutter', 0x829D: 'fnum', 0x8827: 'iso', 0x920A: 'focal', 0xA405: 'mm35', 0xA002: 'pw', 0xA003: 'ph'});
+  delete out.exifPtr;
+  return out.model || out.fnum ? out : null;
+}
 async function finishHQ(f) {
   const pend = hqPending;
   hint('Finding your frame in the photo…', 'y');
   $('hqimport').textContent = 'Lining it up…'; $('hqimport').disabled = true;
+  const exif = await readExif(f);
   const img = new Image(); img.src = URL.createObjectURL(f);
   try { await img.decode(); }
   catch (err) { $('hqimport').textContent = 'Open camera'; $('hqimport').disabled = false; hint('That photo couldn’t be opened', 'y'); return; }
@@ -1255,7 +1291,7 @@ async function finishHQ(f) {
   clearPending();
   $('hqimport').textContent = 'Open camera'; $('hqimport').disabled = false;
   if ($('hqsheet').open) $('hqsheet').close();
-  lastShot = {canvas: c, when: new Date(), zoom: pend.zoom};
+  lastShot = {canvas: c, when: new Date(), zoom: pend.zoom, exif, crop: IW / c.width};
   $('thumb').style.backgroundImage = `url(${scaled(c, 96).toDataURL('image/jpeg', .8)})`;
   openEditor();
   $('rmsg').textContent = note;
@@ -1264,7 +1300,7 @@ async function finishHQ(f) {
 let hqFull = null;
 $('rmsg').addEventListener('click', e => {
   if (e.target.id !== 'usefull' || !hqFull || !lastShot) return;
-  lastShot.canvas = hqFull; hqFull = null; lastShot.ed = null; openEditor();
+  lastShot.canvas = hqFull; hqFull = null; lastShot.ed = null; lastShot.crop = 1; openEditor();
   $('rmsg').textContent = 'Showing the full iPhone photo.';
 });
 // where the framed shot is in the iPhone photo: match the frame with its surroundings (more to go on),
@@ -1308,7 +1344,7 @@ $('shut').addEventListener('click', async () => {
   const fl = $('flash'); fl.style.transition = 'none'; fl.style.opacity = .8;
   requestAnimationFrame(() => { fl.style.transition = ''; fl.style.opacity = 0; });
   const zShown = cameraAppZoom(r);   // same zoom numbers as the Camera app
-  lastShot = {canvas: c, when: new Date(), zoom: zShown};
+  lastShot = {canvas: c, when: new Date(), zoom: zShown, live, exif: live ? null : srcExif, crop: live ? 1 : (src.naturalWidth || src.width) / w};
   const th = scaled(c, 96);
   $('thumb').style.backgroundImage = `url(${th.toDataURL('image/jpeg', .8)})`;
   openEditor();
@@ -1564,21 +1600,40 @@ function frameIt(img, kind, info) {
     g.textAlign = 'left'; g.fillText('FRAME FINDER 400', side, top - 2.4 * u);
     g.textAlign = 'right'; g.fillText('\u25B8 ' + (info.n || 1) + 'A', c.width - side, c.height - bottom + 2.4 * u);
   }
-  if (kind === 'specs' && info) {                   // honest capture details only
-    const fs = Math.round(2.6 * u), cx = c.width / 2, y = H + top + bottom * .4;
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#222'; g.font = `600 ${fs}px Inter, system-ui, sans-serif`;
-    g.fillText(info.device ? `Shot on ${info.device} with Frame finder` : 'Shot with Frame finder', cx, y);
-    g.fillStyle = '#8a8680'; g.font = `500 ${Math.round(fs * .8)}px Inter, system-ui, sans-serif`;
-    g.fillText(info.line, cx, y + fs * 1.6);
+  if (kind === 'specs' && info) {                   // "Shot on iPhone 17 Pro Apple" and the camera settings, from the photo itself
+    const fs = Math.round(2.3 * u), cx = c.width / 2, y = H + top + bottom * .38, ff = '-apple-system, "SF Pro Text", Inter, system-ui, sans-serif';
+    g.textBaseline = 'middle'; g.textAlign = 'left';
+    const parts = info.model ? [['Shot on ', 400, '#8a8680'], [info.model, 700, '#1c1c1e'], [info.make ? ' ' + info.make : '', 400, '#8a8680']] : [['Shot with Frame finder', 500, '#8a8680']];
+    let tw = 0; for (const [t, wt] of parts) { g.font = `${wt} ${fs}px ${ff}`; tw += g.measureText(t).width; }
+    let x = cx - tw / 2;
+    for (const [t, wt, col] of parts) { g.font = `${wt} ${fs}px ${ff}`; g.fillStyle = col; g.fillText(t, x, y); x += g.measureText(t).width; }
+    if (info.specs.length) {
+      const f2 = Math.round(fs * .72), gap = f2 * 1.3; g.font = `400 ${f2}px ${ff}`; g.fillStyle = '#9a968f';
+      const ws = info.specs.map(t => g.measureText(t).width), all = ws.reduce((a, b) => a + b, 0) + gap * (ws.length - 1);
+      let x2 = cx - all / 2;
+      info.specs.forEach((t, i) => { g.fillText(t, x2, y + fs * 1.55); x2 += ws[i] + gap; });
+    }
   }
   return c;
 }
+// the photo's own details when it has them (a photo from the camera); for a shot from the live view,
+// what's known: this phone (set to the 17 Pro for now), the focal length and the lens's aperture
 function shotInfo() {
-  const z = lastShot.zoom, ua = navigator.userAgent;
-  const device = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : '';
-  const zl = z < 1 ? '.' + Math.round(z * 10) + 'x' : z.toFixed(1).replace(/\.0$/, '') + 'x';
-  return {device, line: `${mmOf(z)}mm equiv · ${zl} · ${lastShot.canvas.width} \u00D7 ${lastShot.canvas.height}`, n: 1 + (shotCount % 36)};
+  const z = lastShot.zoom, x = lastShot.exif, crop = lastShot.crop || 1, specs = [];
+  const fnum = f => 'f/' + (Math.round(f * 10) / 10).toFixed(1).replace(/\.0$/, '');
+  if (x) {
+    const mm = x.mm35 || (x.focal ? x.focal * 6.8 : 0);       // 6.8: roughly the main camera's crop factor
+    if (mm) specs.push(Math.round(mm * crop) + 'mm');
+    if (x.fnum) specs.push(fnum(x.fnum));
+    if (x.shutter) specs.push(x.shutter >= .5 ? (Math.round(x.shutter * 10) / 10) + 's' : '1/' + Math.round(1 / x.shutter) + 's');
+    if (x.iso) specs.push('ISO' + x.iso);
+    return {model: x.model || '', make: x.make && !(x.model || '').startsWith(x.make) ? x.make : '', specs, n: 1 + (shotCount % 36)};
+  }
+  if (!lastShot.live) return {model: '', make: '', specs, n: 1 + (shotCount % 36)};   // a picked photo with no details: say nothing made up
+  const iphone = /iPhone/.test(navigator.userAgent);
+  specs.push(mmOf(z) + 'mm');
+  if (iphone) specs.push(fnum(z < .95 ? 2.2 : z < 4 ? 1.78 : 2.8));   // 17 Pro: ultra wide, main, telephoto
+  return {model: iphone ? 'iPhone 17 Pro' : '', make: iphone ? 'Apple' : '', specs, n: 1 + (shotCount % 36)};
 }
 let shotCount = 0;
 function finished(maxSide) {
@@ -1632,7 +1687,7 @@ function panel() {
     const tg = tile.getContext('2d'); tg.fillStyle = '#4a4a52'; tg.fillRect(0, 0, 60, 75);
     P.innerHTML = `<div class="strip">${FRAMES.map(([k, n]) => `<button type="button" class="tile frame" data-frame="${k}" aria-pressed="${ed.frame === k}"><span class="th"><canvas></canvas></span><span>${n}</span></button>`).join('')}</div>
       <label class="toggle"><span>Date stamp</span><input type="checkbox" id="datestamp" ${ed.date ? 'checked' : ''}><i></i></label>`;
-    P.querySelectorAll('canvas').forEach((cc, i) => { const t = frameIt(tile, FRAMES[i][0], {line: '', device: ''}); cc.width = t.width; cc.height = t.height; cc.getContext('2d').drawImage(t, 0, 0); });
+    P.querySelectorAll('canvas').forEach((cc, i) => { const t = frameIt(tile, FRAMES[i][0], {model: '', specs: []}); cc.width = t.width; cc.height = t.height; cc.getContext('2d').drawImage(t, 0, 0); });
   }
   P.querySelector('.strip [aria-pressed=true]')?.scrollIntoView({block: 'nearest', inline: 'center'});
 }
