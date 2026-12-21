@@ -114,7 +114,7 @@ dialog#aiset::backdrop{background:rgba(0,0,0,.6)}
     <div class="src">
       <button type="button" id="cam" aria-pressed="false">Camera</button>
       <button type="button" id="pick" aria-pressed="false">Photo</button>
-      <button type="button" id="hqb" aria-pressed="false" aria-label="Take the photo with your Camera app">HQ</button>
+      <button type="button" id="hqb" aria-pressed="false" aria-label="Take the photo with the full camera">HQ</button>
       <button type="button" id="ai" aria-pressed="false" aria-label="AI shot descriptions">✦ AI</button>
     </div>
   </div>
@@ -140,19 +140,19 @@ dialog#aiset::backdrop{background:rgba(0,0,0,.6)}
 </main>
 
 <dialog id="hqsheet" aria-labelledby="hqh">
-  <h2 id="hqh">Take it with your Camera app</h2>
+  <h2 id="hqh">Take the sharp photo</h2>
   <div class="hqrow">
     <canvas id="hqref" role="img" aria-label="The shot to take"></canvas>
-    <div><div id="hqzoom">1×</div><div id="hqmm">about 24 mm</div><p>Set your Camera app to this, then aim at the shot on the left.</p></div>
+    <div><div id="hqzoom">1×</div><div id="hqmm">about 24 mm</div><p>Zoom the camera to this, then aim at the shot on the left.</p></div>
   </div>
   <ol>
-    <li>Leave Safari and open the Camera app.</li>
+    <li>Tap <b>Open camera</b>.</li>
     <li><span id="hqstep"></span> A little wider is fine; never closer.</li>
-    <li>Take the photo, come back here and tap <b>Import my photo</b>. It gets lined up and trimmed to your frame.</li>
+    <li>Take the photo and tap <b>Use Photo</b>. It gets lined up and trimmed to your frame.</li>
   </ol>
   <div class="col">
-    <button type="button" id="hqimport" class="go">Import my photo</button>
-    <button type="button" id="hqquick">Use the quick camera instead (less sharp)</button>
+    <button type="button" id="hqimport" class="go">Open camera</button>
+    <button type="button" id="hqquick">I took it in the Camera app: pick it from Photos</button>
     <button type="button" id="hqcancel" class="plain">Cancel</button>
   </div>
 </dialog>
@@ -1032,7 +1032,7 @@ const hqBtn = () => $('hqb').setAttribute('aria-pressed', String(hq));
 hqBtn();
 $('hqb').addEventListener('click', () => {
   hq = !hq; localStorage.setItem('ff.hq', hq ? '1' : '0'); hqBtn();
-  const msg = hq ? 'HQ on: take the photo in your Camera app' : 'HQ off: photos come from this page';
+  const msg = hq ? 'HQ on: take the photo with the full camera' : 'HQ off: photos come from this page';
   $('hud').textContent = msg; setTimeout(() => { if ($('hud').textContent === msg) $('hud').textContent = ''; }, 3500);
 });
 // edge map of (part of) an image at a given size, slightly blurred first
@@ -1155,14 +1155,14 @@ function showSheet(back) {
   const p = hqPending, z = camZoom(p.zoom), lab = zlab(z), mm = mmOf(z);
   $('hqzoom').textContent = lab; $('hqmm').textContent = (PHONES[phone].mm[Math.round(z * 10) / 10] ? '' : 'about ') + mm + ' mm';
   $('hqstep').innerHTML = howTo(z);
-  $('hqh').textContent = back ? 'Welcome back. Import your photo' : 'Take it with your Camera app';
+  $('hqh').textContent = back ? 'Welcome back. Take your photo' : 'Take the sharp photo';
   const c = $('hqref'); c.width = p.shot.width; c.height = p.shot.height; c.getContext('2d').drawImage(p.shot, 0, 0);
   if (!$('hqsheet').open) $('hqsheet').showModal();
-  hint(`Take it in the Camera app at ${lab} (${mm} mm), then import it`, 'y');
+  hint(`Open the camera and zoom to ${lab} (${mm} mm)`, 'y');
 }
 function clearPending() { hqPending = null; try { localStorage.removeItem('ff.hqpend'); } catch (e) {} }
-$('hqimport').addEventListener('click', () => $('libfile').click());
-$('hqquick').addEventListener('click', () => $('hqfile').click());
+$('hqimport').addEventListener('click', () => $('hqfile').click());
+$('hqquick').addEventListener('click', () => $('libfile').click());
 $('hqcancel').addEventListener('click', () => { clearPending(); $('hqsheet').close(); hint(live ? 'Tap ✦ to scan a new scene' : '', ''); restartCamIfNeeded(); });
 for (const id of ['hqfile', 'libfile']) {
   $(id).addEventListener('cancel', () => restartCamIfNeeded());
@@ -1181,7 +1181,7 @@ async function finishHQ(f) {
   $('hqimport').textContent = 'Lining it up…'; $('hqimport').disabled = true;
   const img = new Image(); img.src = URL.createObjectURL(f);
   try { await img.decode(); }
-  catch (err) { $('hqimport').textContent = 'Import my photo'; $('hqimport').disabled = false; hint('That photo couldn’t be opened', 'y'); return; }
+  catch (err) { $('hqimport').textContent = 'Open camera'; $('hqimport').disabled = false; hint('That photo couldn’t be opened', 'y'); return; }
   await new Promise(r => setTimeout(r, 30));
   const IW = img.naturalWidth, IH = img.naturalHeight;
   const rect = locate(pend, img);
@@ -1199,7 +1199,7 @@ async function finishHQ(f) {
   hqFull = rect ? full() : null;
   URL.revokeObjectURL(img.src);
   clearPending();
-  $('hqimport').textContent = 'Import my photo'; $('hqimport').disabled = false;
+  $('hqimport').textContent = 'Open camera'; $('hqimport').disabled = false;
   if ($('hqsheet').open) $('hqsheet').close();
   lastShot = {canvas: c, when: new Date(), zoom: pend.zoom};
   $('thumb').style.backgroundImage = `url(${scaled(c, 96).toDataURL('image/jpeg', .8)})`;
