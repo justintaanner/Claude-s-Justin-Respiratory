@@ -43,8 +43,11 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #file,#hqfile,#libfile{display:none}
 #review{position:fixed;inset:0;z-index:5;background:#000;display:none;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 0 calc(14px + env(safe-area-inset-bottom))}
 #review.on{display:flex}
-#review .view{flex:1;min-height:0;display:grid;place-items:center;padding:8px 20px}
-#rvc{display:block;max-width:100%;max-height:100%;box-shadow:0 18px 40px #000}
+#review{height:100dvh;bottom:auto}
+#review .view{flex:1 1 0;min-height:0;position:relative;overflow:hidden}
+/* the photo always fits in the space above the controls and never slides under them */
+#rvc{position:absolute;left:20px;top:8px;width:calc(100% - 40px);height:calc(100% - 16px);object-fit:contain;display:block}
+#review>.tabs,#review>.panel,#review>#rmsg,#review>.actions{flex:none}
 .tabs{display:flex;gap:2px;margin:10px auto 0;padding:4px;background:#1a1a1c;border-radius:999px}
 .tabs button{position:relative;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:none;color:#9b978f;font-weight:500}
 .tabs button[aria-selected=true]{background:#3a3a3e;color:#fff}
@@ -1291,7 +1294,7 @@ async function finishHQ(f) {
   clearPending();
   $('hqimport').textContent = 'Open camera'; $('hqimport').disabled = false;
   if ($('hqsheet').open) $('hqsheet').close();
-  lastShot = {canvas: c, when: new Date(), zoom: pend.zoom, exif, crop: IW / c.width};
+  lastShot = {canvas: c, when: new Date(), zoom: pend.zoom, lensZoom: camZoom(pend.zoom), ours: true, exif, crop: IW / c.width};
   $('thumb').style.backgroundImage = `url(${scaled(c, 96).toDataURL('image/jpeg', .8)})`;
   openEditor();
   $('rmsg').textContent = note;
@@ -1629,10 +1632,13 @@ function shotInfo() {
     if (x.iso) specs.push('ISO' + x.iso);
     return {model: x.model || '', make: x.make && !(x.model || '').startsWith(x.make) ? x.make : '', specs, n: 1 + (shotCount % 36)};
   }
-  if (!lastShot.live) return {model: '', make: '', specs, n: 1 + (shotCount % 36)};   // a picked photo with no details: say nothing made up
-  const iphone = /iPhone/.test(navigator.userAgent);
-  specs.push(mmOf(z) + 'mm');
-  if (iphone) specs.push(fnum(z < .95 ? 2.2 : z < 4 ? 1.78 : 2.8));   // 17 Pro: ultra wide, main, telephoto
+  // a picked photo with no details: say nothing made up
+  if (!lastShot.live && !lastShot.ours) return {model: '', make: '', specs, n: 1 + (shotCount % 36)};
+  // taken on this phone (the live view, or the camera opened from here, which hands over the photo
+  // without its settings): the zoom it was taken at and that lens's aperture
+  const iphone = /iPhone/.test(navigator.userAgent), lz = lastShot.lensZoom || z;
+  specs.push(mmOf(lz) + 'mm');
+  if (iphone) specs.push(fnum(lz < .95 ? 2.2 : lz < 4 ? 1.78 : 2.8));   // 17 Pro: ultra wide, main, telephoto
   return {model: iphone ? 'iPhone 17 Pro' : '', make: iphone ? 'Apple' : '', specs, n: 1 + (shotCount % 36)};
 }
 let shotCount = 0;
