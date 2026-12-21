@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frame finder</title>
+<meta name="claude:search" content="A camera tool that looks at a scene, finds the best-composed part of it and boxes it in yellow, then tells you which way to move the phone and how far to zoom. Works like a composition coach or smart crop viewfinder: take or upload a photo, see the suggested frame, and save the cropped shot as a polaroid-style print.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0b;--panel:#161616;--ink:#f4f1ea;--mute:#9a968e;--acc:#ffd60a;--ok:#5ee08a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:12px 16px 32px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 12px}
+h1{font:400 34px/1.05 "Instrument Serif",Georgia,serif;margin:0}
+.tag{font-size:13px;color:var(--mute)}
+#wrap{position:relative;background:#000;border-radius:18px;overflow:hidden;aspect-ratio:3/4}
+#stage{display:block;width:100%;height:100%}
+#hud{position:absolute;top:10px;left:0;right:0;text-align:center;font-size:13px;color:#fff;text-shadow:0 1px 3px #000}
+#tip{margin:14px 0 4px;text-align:center;color:var(--acc);font-weight:600;font-size:17px;min-height:26px}
+#tip.ok{color:var(--ok)}
+#sub{text-align:center;color:var(--mute);font-size:14px;min-height:22px}
+.row{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:14px 0}
+.chip{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid #2a2a2a;border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}
+.chip[aria-pressed=true]{background:#3a3200;border-color:var(--acc);color:var(--acc)}
+.chip:focus-visible,#shut:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-top:6px}
+.bar>:first-child{justify-self:start}.bar>:last-child{justify-self:end}
+#shut{width:76px;height:76px;border-radius:50%;border:4px solid #fff;background:transparent;padding:5px;cursor:pointer}
+#shut span{display:block;width:100%;height:100%;border-radius:50%;background:#fff}
+#shut:active span{transform:scale(.9)}
+#file{display:none}
+#out{display:none;margin:26px auto 0;max-width:340px;background:#f6f3ec;color:#1b1b1b;padding:14px 14px 18px;border-radius:4px;transform:rotate(-2deg);box-shadow:0 18px 40px #0009}
+#out img{display:block;width:100%}
+#out p{margin:10px 2px 0;font:500 16px Inter,sans-serif}
+#out small{display:block;margin:4px 2px 0;color:#6b675f;font-size:13px}
+.note{color:var(--mute);font-size:13px;text-align:center;margin-top:22px}
+@media(prefers-reduced-motion:reduce){#shut:active span{transform:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Frame finder</h1>
+    <span class="tag" id="mode">Demo scene</span>
+  </header>
+
+  <div id="wrap"><canvas id="stage"></canvas><div id="hud"></div></div>
+
+  <div id="tip">Finding the shot…</div>
+  <div id="sub"></div>
+
+  <div class="row" id="aspects"></div>
+
+  <div class="bar">
+    <button class="chip" id="cam" type="button">Live camera</button>
+    <button id="shut" type="button" aria-label="Save the framed shot"><span></span></button>
+    <button class="chip" id="pick" type="button">Take or pick photo</button>
+  </div>
+  <input type="file" id="file" accept="image/*" capture="environment">
+
+  <figure id="out">
+    <img id="shot" alt="The cropped shot">
+    <p>What Frame finder sees</p>
+    <small>Long-press the picture to save it.</small>
+  </figure>
+
+  <p class="note">The scene shown first is drawn by the page as a demo. Your photos never leave your device.</p>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const cv = $('stage'), ctx = cv.getContext('2d');
+const an = document.createElement('canvas'), actx = an.getContext('2d', {willReadFrequently: true});
+const ASPECTS = [['3:4', 3/4], ['4:5', 4/5], ['1:1', 1], ['9:16', 9/16], ['4:3', 4/3]];
+let aspect = 3/4, src = null, live = false, stream = null;
+let box = null;      // smoothed target crop, normalised 0..1 in source space
+let lastAn = 0;
+
+/* ---------- aspect chips ---------- */
+$('aspects').innerHTML = ASPECTS.map(([n], i) =>
+  `<button class="chip" type="button" data-i="${i}" aria-pressed="${i === 0}">${n}</button>`).join('');
+$('aspects').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  aspect = ASPECTS[b.dataset.i][1];
+  for (const c of $('aspects').children) c.setAttribute('aria-pressed', c === b);
+  box = null; if (!live) analyze();
+});
+
+/* ---------- saliency + best-crop search ---------- */
+function analyze() {
+  const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
+  if (!sw || !sh) return;
+  const W = 64, H = Math.max(8, Math.round(W * sh / sw));
+  an.width = W; an.height = H;
+  actx.drawImage(src, 0, 0, W, H);
+  const d = actx.getImageData(0, 0, W, H).data, N = W * H;
+  const L = new Float32Array(N), R = new Float32Array(N), G = new Float32Array(N), B = new Float32Array(N), Sat = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const r = d[i*4], g = d[i*4+1], b = d[i*4+2];
+    R[i] = r; G[i] = g; B[i] = b;
+    L[i] = .299*r + .587*g + .114*b;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    Sat[i] = mx ? (mx - mn) / mx : 0;
+  }
+  // edges (Sobel on luminance)
+  const E = new Float32Array(N);
+  for (let y = 1; y < H-1; y++) for (let x = 1; x < W-1; x++) {
+    const p = (xx, yy) => L[yy*W + xx];
+    const gx = p(x+1,y-1) + 2*p(x+1,y) + p(x+1,y+1) - p(x-1,y-1) - 2*p(x-1,y) - p(x-1,y+1);
+    const gy = p(x-1,y+1) + 2*p(x,y+1) + p(x+1,y+1) - p(x-1,y-1) - 2*p(x,y-1) - p(x+1,y-1);
+    E[y*W + x] = Math.hypot(gx, gy);
+  }
+  // colour contrast against the local surroundings (centre-surround)
+  const box3 = ch => { const I = integral(ch, W, H); return (x, y, r) => rectSum(I, W, Math.max(0,x-r), Math.max(0,y-r), Math.min(W,x+r+1), Math.min(H,y+r+1)) / ((Math.min(W,x+r+1)-Math.max(0,x-r)) * (Math.min(H,y+r+1)-Math.max(0,y-r))); };
+  const mR = box3(R), mG = box3(G), mB = box3(B);
+  const C = new Float32Array(N), rad = Math.round(W / 8);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y*W + x;
+    C[i] = Math.hypot(R[i] - mR(x,y,rad), G[i] - mG(x,y,rad), B[i] - mB(x,y,rad));
+  }
+  const norm = a => { let m = 1e-6; for (const v of a) m = Math.max(m, v); return v => v / m; };
+  const nE = norm(E), nC = norm(C);
+  const S = new Float32Array(N);
+  for (let i = 0; i < N; i++) S[i] = .45*nE(E[i]) + .4*nC(C[i]) + .15*Sat[i];
+
+  // thirds-weighted search over candidate crops
+  const SI = integral(S, W, H), total = rectSum(SI, W, 0, 0, W, H) || 1;
+  const pixAspect = aspect * (W / sw) / (H / sh); // keep aspect true in cell units
+  let best = null;
+  for (const s of [.38, .46, .55, .64, .74, .85]) {
+    let ch = Math.round(H * s), cw = Math.round(ch * pixAspect);
+    if (cw > W * .95) { cw = Math.round(W * .95); ch = Math.round(cw / pixAspect); }
+    if (cw < 6 || ch < 6) continue;
+    for (let y0 = 0; y0 + ch <= H; y0 += 2) for (let x0 = 0; x0 + cw <= W; x0 += 2) {
+      let tw = 0, ww = 0;
+      for (let y = y0; y < y0 + ch; y += 2) for (let x = x0; x < x0 + cw; x += 2) {
+        const u = (x - x0) / cw, v = (y - y0) / ch;
+        const du = Math.min(Math.abs(u - 1/3), Math.abs(u - 2/3)), dv = Math.min(Math.abs(v - 1/3), Math.abs(v - 2/3));
+        const w = .3 + Math.exp(-(du*du + dv*dv) / .02) - .25 * Math.min(1, Math.hypot(u - .5, v - .5) * 2.4 > 1 ? 1 : 0);
+        tw += S[y*W + x] * w; ww += w;
+      }
+      const dens = tw / ww;
+      const kept = rectSum(SI, W, x0, y0, x0 + cw, y0 + ch) / total;
+      const edge = (rectSum(SI, W, x0, y0, x0+cw, y0+1) + rectSum(SI, W, x0, y0+ch-1, x0+cw, y0+ch) +
+                    rectSum(SI, W, x0, y0, x0+1, y0+ch) + rectSum(SI, W, x0+cw-1, y0, x0+cw, y0+ch)) / (2*(cw+ch));
+      const score = dens * (.9 + .15 * s) + .12 * kept - .55 * edge;
+      if (!best || score > best.score) best = {score, x: x0 / W, y: y0 / H, w: cw / W, h: ch / H};
+    }
+  }
+  if (!best) return;
+  if (!box) box = best;
+  else { const k = live ? .3 : 1; for (const p of ['x','y','w','h']) box[p] += (best[p] - box[p]) * k; }
+  guide();
+}
+function integral(a, W, H) {
+  const I = new Float64Array((W+1) * (H+1));
+  for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += a[y*W + x]; I[(y+1)*(W+1) + x+1] = I[y*(W+1) + x+1] + row; } }
+  return I;
+}
+function rectSum(I, W, x0, y0, x1, y1) { const s = W + 1; return I[y1*s + x1] - I[y0*s + x1] - I[y1*s + x0] + I[y0*s + x0]; }
+
+/* ---------- coaching ---------- */
+function guide() {
+  const cx = box.x + box.w/2, cy = box.y + box.h/2, dx = cx - .5, dy = cy - .5;
+  const zoom = Math.min(1 / box.w, 1 / box.h);
+  const moves = [];
+  if (dy < -.06) moves.push('up'); else if (dy > .06) moves.push('down');
+  if (dx < -.06) moves.push('left'); else if (dx > .06) moves.push('right');
+  const tip = $('tip');
+  if (moves.length) {
+    tip.textContent = 'Move your phone ' + moves.join(' and ');
+    tip.className = '';
+    $('sub').textContent = `Then zoom to about ${zoom.toFixed(1)}x`;
+  } else if (zoom > 1.15) {
+    tip.textContent = `Zoom in to ${zoom.toFixed(1)}x`;
+    tip.className = '';
+    $('sub').textContent = 'Or step closer: the shot is centred';
+  } else {
+    tip.textContent = 'Hold still. Take the shot';
+    tip.className = 'ok';
+    $('sub').textContent = 'The frame is right where it should be';
+  }
+  if (!live) $('sub').textContent = moves.length || zoom > 1.15
+    ? `In the moment you'd move ${moves.join(' and ') || 'closer'} and zoom ${zoom.toFixed(1)}x. Tap the shutter to save the crop.`
+    : 'Tap the shutter to save it.';
+}
+
+/* ---------- drawing ---------- */
+function fitRect() {
+  const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
+  const k = Math.max(cv.width / sw, cv.height / sh);      // cover the viewfinder
+  return {x: (cv.width - sw*k)/2, y: (cv.height - sh*k)/2, w: sw*k, h: sh*k};
+}
+function draw() {
+  const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width*dpr)) { cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr); }
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (!src) return;
+  const f = fitRect();
+  ctx.drawImage(src, f.x, f.y, f.w, f.h);
+  // thirds grid of the viewfinder
+  ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = dpr;
+  ctx.beginPath();
+  for (const t of [1/3, 2/3]) { ctx.moveTo(cv.width*t, 0); ctx.lineTo(cv.width*t, cv.height); ctx.moveTo(0, cv.height*t); ctx.lineTo(cv.width, cv.height*t); }
+  ctx.stroke();
+  if (!box) return;
+  const bx = f.x + box.x*f.w, by = f.y + box.y*f.h, bw = box.w*f.w, bh = box.h*f.h;
+  // dim outside the suggested frame
+  ctx.fillStyle = 'rgba(0,0,0,.38)';
+  ctx.beginPath(); ctx.rect(0, 0, cv.width, cv.height); ctx.roundRect(bx, by, bw, bh, 10*dpr); ctx.fill('evenodd');
+  // yellow frame
+  ctx.strokeStyle = '#ffd60a'; ctx.lineWidth = 3*dpr;
+  ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 10*dpr); ctx.stroke();
+  // dashed path from the centre of view to the centre of the frame
+  const cx = cv.width/2, cy = cv.height/2, tx = bx + bw/2, ty = by + bh/2;
+  ctx.setLineDash([7*dpr, 7*dpr]); ctx.lineWidth = 2*dpr;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
+  const plus = (x, y, s) => { ctx.beginPath(); ctx.moveTo(x-s, y); ctx.lineTo(x+s, y); ctx.moveTo(x, y-s); ctx.lineTo(x, y+s); ctx.stroke(); };
+  ctx.lineWidth = 2*dpr; plus(tx, ty, 9*dpr);
+  ctx.strokeStyle = '#fff'; plus(cx, cy, 6*dpr);
+}
+function loop(t) {
+  draw();
+  if (live && t - lastAn > 350) { lastAn = t; analyze(); }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- sources ---------- */
+function demoScene() {
+  const c = document.createElement('canvas'); c.width = 900; c.height = 1200;
+  const g = c.getContext('2d');
+  const sky = g.createLinearGradient(0, 0, 0, 800); sky.addColorStop(0, '#3f8fd6'); sky.addColorStop(1, '#bfe0f5');
+  g.fillStyle = sky; g.fillRect(0, 0, 900, 1200);
+  g.fillStyle = 'rgba(255,255,255,.92)';
+  for (const [x, y, s] of [[640, 260, 1], [180, 140, .7], [760, 520, .8]]) for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(x + (i-2.5)*38*s, y + Math.sin(i*1.7)*16*s, (40 + (i%3)*12)*s, 0, 7); g.fill(); }
+  g.fillStyle = '#d8d2c4'; g.fillRect(0, 380, 170, 560);
+  g.fillStyle = '#9fb6c2'; for (let y = 420; y < 900; y += 54) for (const x of [24, 96]) g.fillRect(x, y, 44, 26);
+  g.fillStyle = '#2e7da1'; g.fillRect(0, 960, 900, 240);
+  g.fillStyle = '#e9e0cc'; g.fillRect(0, 900, 900, 70);
+  const palm = (x, base, h, lean) => {
+    g.strokeStyle = '#6b5a45'; g.lineWidth = 16; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + lean*.4, base - h*.5, x + lean, base - h); g.stroke();
+    const tx = x + lean, ty = base - h;
+    g.strokeStyle = '#2f6b2a'; g.lineWidth = 9;
+    for (let a = 0; a < 9; a++) { const ang = a / 9 * Math.PI * 2; g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo(tx + Math.cos(ang)*70, ty + Math.sin(ang)*40 - 30, tx + Math.cos(ang)*140, ty + Math.sin(ang)*60 + 30); g.stroke(); }
+  };
+  palm(470, 940, 560, 60); palm(560, 940, 470, -40); palm(830, 940, 380, 30);
+  for (const [x, col] of [[120, '#f2a07b'], [330, '#f4c1a5'], [700, '#f2a07b']]) {
+    g.fillStyle = '#8a7a66'; g.fillRect(x - 3, 820, 6, 90);
+    g.fillStyle = col; g.beginPath(); g.moveTo(x - 80, 840); g.quadraticCurveTo(x, 760, x + 80, 840); g.fill();
+  }
+  return c;
+}
+function useImage(img, label) {
+  stopCam(); src = img; box = null; $('mode').textContent = label;
+  $('wrap').style.aspectRatio = '3 / 4';
+  analyze();
+}
+async function startCam() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1920}}, audio: false});
+    const v = document.createElement('video');
+    v.playsInline = true; v.muted = true; v.srcObject = stream; await v.play();
+    src = v; live = true; box = null; $('mode').textContent = 'Live';
+    $('cam').textContent = 'Stop camera';
+  } catch (e) {
+    $('tip').textContent = 'Live camera is blocked here';
+    $('tip').className = '';
+    $('sub').textContent = 'This viewer does not allow the camera. Use “Take or pick photo”, or open the page from its own web address.';
+  }
+}
+function stopCam() {
+  if (stream) for (const t of stream.getTracks()) t.stop();
+  stream = null; live = false; $('cam').textContent = 'Live camera';
+}
+$('cam').addEventListener('click', () => live ? useImage(demoScene(), 'Demo scene') : startCam());
+$('pick').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => useImage(img, 'Your photo');
+  img.src = URL.createObjectURL(f);
+  e.target.value = '';
+});
+
+/* ---------- shutter: save the suggested crop ---------- */
+$('shut').addEventListener('click', () => {
+  if (!src || !box) return;
+  const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
+  const c = document.createElement('canvas');
+  c.width = Math.round(box.w * sw); c.height = Math.round(box.h * sh);
+  const g = c.getContext('2d');
+  g.drawImage(src, box.x*sw, box.y*sh, c.width, c.height, 0, 0, c.width, c.height);
+  // film-style date stamp
+  const n = new Date(), p = v => String(v).padStart(2, '0');
+  const fs = Math.round(c.width * .045);
+  g.font = `600 ${fs}px "Courier New", monospace`; g.fillStyle = '#ff8a1f'; g.textAlign = 'right';
+  g.shadowColor = 'rgba(255,90,0,.6)'; g.shadowBlur = fs * .4;
+  g.fillText(`'${p(n.getFullYear() % 100)} ${p(n.getMonth()+1)} ${p(n.getDate())}`, c.width - fs, c.height - fs);
+  c.toBlob(b => {
+    $('shot').src = URL.createObjectURL(b);
+    $('out').style.display = 'block';
+    $('out').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center'});
+  }, 'image/jpeg', .92);
+});
+
+addEventListener('resize', () => {});
+useImage(demoScene(), 'Demo scene');
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
