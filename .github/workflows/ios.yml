@@ -1,0 +1,30 @@
+# Builds the iPhone app (ios/) into FrameFinder.ipa, unsigned. Install it with Sideloadly, which signs it
+# with your own Apple ID. Download it from this run's page, under Artifacts.
+name: iPhone app
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Make the Xcode project
+        run: brew install xcodegen && cd ios && xcodegen generate
+      - name: Build
+        run: |
+          cd ios
+          xcodebuild -project FrameFinder.xcodeproj -scheme FrameFinder -configuration Release \
+            -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package
+        run: |
+          cd ios
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/FrameFinder.app Payload/
+          zip -qr FrameFinder.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FrameFinder-app
+          path: ios/FrameFinder.ipa

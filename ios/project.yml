@@ -1,0 +1,26 @@
+# Xcode project for the iPhone app, made by XcodeGen (the GitHub build runs `xcodegen generate`)
+name: FrameFinder
+options:
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  FrameFinder:
+    type: application
+    platform: iOS
+    sources: [FrameFinderApp.swift]
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Frame Finder
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSCameraUsageDescription: Frame Finder uses the camera to find and take your shot.
+        NSPhotoLibraryAddUsageDescription: Frame Finder saves your photos to Photos.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.framefinder.ios
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
