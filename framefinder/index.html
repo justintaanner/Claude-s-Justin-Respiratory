@@ -40,7 +40,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #act .ring{position:absolute;inset:-7px;width:68px;height:68px;display:none;animation:spin .9s linear infinite}
 #act.scan .ring{display:block}
 @keyframes spin{to{transform:rotate(360deg)}}
-#file{display:none}
+#file,#hqfile,#libfile{display:none}
 #review{position:fixed;inset:0;z-index:5;background:#000;display:none;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 0 calc(14px + env(safe-area-inset-bottom))}
 #review.on{display:flex}
 #review .view{flex:1;min-height:0;display:grid;place-items:center;padding:8px 20px}
@@ -82,6 +82,18 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #ai,#hqb{position:relative;color:var(--mute)}
 #hqb[aria-pressed=true]{color:var(--acc)}
 #ai[aria-pressed=true]{color:var(--acc)}
+dialog#hqsheet{background:#1c1c1e;color:var(--ink);border:0;border-radius:18px;padding:20px;width:min(92vw,420px)}
+dialog#hqsheet::backdrop{background:rgba(0,0,0,.6)}
+#hqsheet h2{margin:0 0 12px;font-size:17px}
+#hqsheet .hqrow{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+#hqref{width:96px;border-radius:8px;border:2px solid var(--acc);flex:none}
+#hqzoom{font-size:40px;font-weight:700;color:var(--acc);line-height:1}
+#hqsheet .hqrow p,#hqsheet ol{color:#c9c5bd;font-size:13px;line-height:1.45;margin:6px 0 0}
+#hqsheet ol{padding-left:20px;margin:0 0 16px}
+#hqsheet .col{display:flex;flex-direction:column;gap:8px}
+#hqsheet .col button{min-height:48px;border-radius:999px;border:0;background:#3a3a3e;font-weight:600}
+#hqsheet .col button.go{background:var(--acc);color:#111}
+#hqsheet .col button.plain{background:none;color:var(--mute);min-height:40px}
 dialog#aiset{background:#1c1c1e;color:var(--ink);border:0;border-radius:18px;padding:20px;width:min(92vw,400px)}
 dialog#aiset::backdrop{background:rgba(0,0,0,.6)}
 #aiset h2{margin:0 0 8px;font-size:17px}
@@ -101,7 +113,7 @@ dialog#aiset::backdrop{background:rgba(0,0,0,.6)}
     <div class="src">
       <button type="button" id="cam" aria-pressed="false">Camera</button>
       <button type="button" id="pick" aria-pressed="false">Photo</button>
-      <button type="button" id="hqb" aria-pressed="false" aria-label="Take the photo with the iPhone camera">HQ</button>
+      <button type="button" id="hqb" aria-pressed="false" aria-label="Take the photo with your Camera app">HQ</button>
       <button type="button" id="ai" aria-pressed="false" aria-label="AI shot descriptions">✦ AI</button>
     </div>
   </div>
@@ -121,9 +133,28 @@ dialog#aiset::backdrop{background:rgba(0,0,0,.6)}
   </div>
   <input type="file" id="file" accept="image/*">
   <input type="file" id="hqfile" accept="image/*" capture="environment">
+  <input type="file" id="libfile" accept="image/*">
 
   <p class="note">The first scene is a drawn demo. Tap Camera to use your phone. Everything runs on your device unless you turn on ✦ AI.</p>
 </main>
+
+<dialog id="hqsheet" aria-labelledby="hqh">
+  <h2 id="hqh">Take it with your Camera app</h2>
+  <div class="hqrow">
+    <canvas id="hqref" role="img" aria-label="The shot to take"></canvas>
+    <div><div id="hqzoom">1x</div><p>Zoom the Camera app to this, then aim at the shot on the left.</p></div>
+  </div>
+  <ol>
+    <li>Leave Safari and open the Camera app.</li>
+    <li>Zoom to <b id="hqzoom2">1x</b>: tap the zoom button and turn the dial. A little wider is fine; never closer.</li>
+    <li>Take the photo, come back here and tap <b>Import my photo</b>. It gets lined up and trimmed to your frame.</li>
+  </ol>
+  <div class="col">
+    <button type="button" id="hqimport" class="go">Import my photo</button>
+    <button type="button" id="hqquick">Use the quick camera instead (less sharp)</button>
+    <button type="button" id="hqcancel" class="plain">Cancel</button>
+  </div>
+</dialog>
 
 <dialog id="aiset" aria-labelledby="aih">
   <form method="dialog">
@@ -1000,7 +1031,7 @@ const hqBtn = () => $('hqb').setAttribute('aria-pressed', String(hq));
 hqBtn();
 $('hqb').addEventListener('click', () => {
   hq = !hq; localStorage.setItem('ff.hq', hq ? '1' : '0'); hqBtn();
-  const msg = hq ? 'HQ on: the shutter opens the iPhone camera' : 'HQ off: photos come from this page';
+  const msg = hq ? 'HQ on: take the photo in your Camera app' : 'HQ off: photos come from this page';
   $('hud').textContent = msg; setTimeout(() => { if ($('hud').textContent === msg) $('hud').textContent = ''; }, 3500);
 });
 // edge map of (part of) an image at a given size, slightly blurred first
@@ -1076,18 +1107,45 @@ function startHQ(r) {
   const cw = Math.min(1 - cx, r.w * (1 + 2 * ex)), ch = Math.min(1 - cy, r.h * (1 + 2 * ex));
   const snap = (b, maxW) => { const k = Math.min(1, maxW / (b.w * sw)), c = document.createElement('canvas'); c.width = Math.max(8, Math.round(b.w * sw * k)); c.height = Math.max(8, Math.round(b.h * sh * k)); c.getContext('2d').drawImage(src, b.x * sw, b.y * sh, b.w * sw, b.h * sh, 0, 0, c.width, c.height); return c; };
   hqPending = {ctx: snap({x: cx, y: cy, w: cw, h: ch}, 400), shot: snap(r, 300), inner: {x: (r.x - cx) / cw, y: (r.y - cy) / ch, w: r.w / cw, h: r.h / ch}, zoom: shownZoom() * (view().w / r.w)};
-  hint('Take the photo in the camera. Keep the same view, or zoom out a little', 'y');
-  $('hqfile').click();
+  // iOS may reload this page while you're in the Camera app, so keep what was framed
+  try {
+    localStorage.setItem('ff.hqpend', JSON.stringify({ctx: hqPending.ctx.toDataURL('image/jpeg', .85), shot: hqPending.shot.toDataURL('image/jpeg', .85), inner: hqPending.inner, zoom: hqPending.zoom, t: Date.now()}));
+  } catch (e) {}
+  showSheet();
 }
-$('hqfile').addEventListener('cancel', () => { hqPending = null; hint('No photo taken', 'y'); restartCamIfNeeded(); });
-$('hqfile').addEventListener('change', async e => {
-  const f = e.target.files[0]; e.target.value = '';
-  const pend = hqPending; hqPending = null;
-  restartCamIfNeeded();
-  if (!f || !pend) return;
+// the zoom to use in the Camera app: a touch wider than the frame, so the whole shot fits and
+// only the edges get trimmed (zooming closer than the frame would cut part of the shot off)
+function camZoom(z) { return Math.max(.5, Math.floor(z * .92 * 10) / 10); }
+function showSheet(back) {
+  const p = hqPending, z = camZoom(p.zoom), lab = (Number.isInteger(z) ? z : z.toFixed(1)) + 'x';
+  $('hqzoom').textContent = lab; $('hqzoom2').textContent = lab;
+  $('hqh').textContent = back ? 'Welcome back. Import your photo' : 'Take it with your Camera app';
+  const c = $('hqref'); c.width = p.shot.width; c.height = p.shot.height; c.getContext('2d').drawImage(p.shot, 0, 0);
+  if (!$('hqsheet').open) $('hqsheet').showModal();
+  hint(`Take it in the Camera app at ${lab}, then import it`, 'y');
+}
+function clearPending() { hqPending = null; try { localStorage.removeItem('ff.hqpend'); } catch (e) {} }
+$('hqimport').addEventListener('click', () => $('libfile').click());
+$('hqquick').addEventListener('click', () => $('hqfile').click());
+$('hqcancel').addEventListener('click', () => { clearPending(); $('hqsheet').close(); hint(live ? 'Tap ✦ to scan a new scene' : '', ''); restartCamIfNeeded(); });
+for (const id of ['hqfile', 'libfile']) {
+  $(id).addEventListener('cancel', () => restartCamIfNeeded());
+  $(id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; restartCamIfNeeded(); if (f && hqPending) finishHQ(f); });
+}
+// picked up again after iOS reloaded the page (within an hour)
+(async () => {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem('ff.hqpend') || 'null'); } catch (e) {}
+  if (!saved || Date.now() - saved.t > 3600e3) { clearPending(); return; }
+  const ld = async u => { const i = new Image(); i.src = u; await i.decode(); return i; };
+  try { hqPending = {ctx: await ld(saved.ctx), shot: await ld(saved.shot), inner: saved.inner, zoom: saved.zoom}; showSheet(true); } catch (e) { clearPending(); }
+})();
+async function finishHQ(f) {
+  const pend = hqPending;
   hint('Finding your frame in the photo…', 'y');
+  $('hqimport').textContent = 'Lining it up…'; $('hqimport').disabled = true;
   const img = new Image(); img.src = URL.createObjectURL(f);
-  try { await img.decode(); } catch (err) { hint('That photo couldn’t be opened', 'y'); return; }
+  try { await img.decode(); }
+  catch (err) { $('hqimport').textContent = 'Import my photo'; $('hqimport').disabled = false; hint('That photo couldn’t be opened', 'y'); return; }
   await new Promise(r => setTimeout(r, 30));
   const IW = img.naturalWidth, IH = img.naturalHeight;
   const rect = locate(pend, img);
@@ -1096,19 +1154,23 @@ $('hqfile').addEventListener('change', async e => {
   if (rect) {
     c = document.createElement('canvas'); c.width = Math.round(rect.w); c.height = Math.round(rect.h);
     c.getContext('2d').drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, c.width, c.height);
-    note = 'Shot with the iPhone camera, cropped to your frame.';
+    const kept = Math.round(rect.w * rect.h / (IW * IH) * 100);
+    note = kept > 70 ? 'Lined up with your frame, edges trimmed.' : `Cropped to your frame (kept ${kept}% of the photo; zoom in more next time for a sharper shot).`;
   } else {
     c = full();
     note = 'Couldn’t find your frame in this photo, so here’s all of it.';
   }
   hqFull = rect ? full() : null;
   URL.revokeObjectURL(img.src);
+  clearPending();
+  $('hqimport').textContent = 'Import my photo'; $('hqimport').disabled = false;
+  if ($('hqsheet').open) $('hqsheet').close();
   lastShot = {canvas: c, when: new Date(), zoom: pend.zoom};
   $('thumb').style.backgroundImage = `url(${scaled(c, 96).toDataURL('image/jpeg', .8)})`;
   openEditor();
   $('rmsg').textContent = note;
   if (hqFull) $('rmsg').insertAdjacentHTML('beforeend', ' <button type="button" id="usefull" class="link">Use the full photo</button>');
-});
+}
 let hqFull = null;
 $('rmsg').addEventListener('click', e => {
   if (e.target.id !== 'usefull' || !hqFull || !lastShot) return;
