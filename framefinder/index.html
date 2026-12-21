@@ -88,6 +88,7 @@ dialog#hqsheet::backdrop{background:rgba(0,0,0,.6)}
 #hqsheet .hqrow{display:flex;gap:14px;align-items:center;margin-bottom:12px}
 #hqref{width:96px;border-radius:8px;border:2px solid var(--acc);flex:none}
 #hqzoom{font-size:40px;font-weight:700;color:var(--acc);line-height:1}
+#hqmm{font-size:15px;font-weight:600;color:var(--acc);margin-top:2px}
 #hqsheet .hqrow p,#hqsheet ol{color:#c9c5bd;font-size:13px;line-height:1.45;margin:6px 0 0}
 #hqsheet ol{padding-left:20px;margin:0 0 16px}
 #hqsheet .col{display:flex;flex-direction:column;gap:8px}
@@ -142,11 +143,11 @@ dialog#aiset::backdrop{background:rgba(0,0,0,.6)}
   <h2 id="hqh">Take it with your Camera app</h2>
   <div class="hqrow">
     <canvas id="hqref" role="img" aria-label="The shot to take"></canvas>
-    <div><div id="hqzoom">1x</div><p>Zoom the Camera app to this, then aim at the shot on the left.</p></div>
+    <div><div id="hqzoom">1×</div><div id="hqmm">about 24 mm</div><p>Set your Camera app to this, then aim at the shot on the left.</p></div>
   </div>
   <ol>
     <li>Leave Safari and open the Camera app.</li>
-    <li>Zoom to <b id="hqzoom2">1x</b>: tap the zoom button and turn the dial. A little wider is fine; never closer.</li>
+    <li><span id="hqstep"></span> A little wider is fine; never closer.</li>
     <li>Take the photo, come back here and tap <b>Import my photo</b>. It gets lined up and trimmed to your frame.</li>
   </ol>
   <div class="col">
@@ -1106,23 +1107,46 @@ function startHQ(r) {
   const cx = Math.max(0, r.x - r.w * ex), cy = Math.max(0, r.y - r.h * ex);
   const cw = Math.min(1 - cx, r.w * (1 + 2 * ex)), ch = Math.min(1 - cy, r.h * (1 + 2 * ex));
   const snap = (b, maxW) => { const k = Math.min(1, maxW / (b.w * sw)), c = document.createElement('canvas'); c.width = Math.max(8, Math.round(b.w * sw * k)); c.height = Math.max(8, Math.round(b.h * sh * k)); c.getContext('2d').drawImage(src, b.x * sw, b.y * sh, b.w * sw, b.h * sh, 0, 0, c.width, c.height); return c; };
-  hqPending = {ctx: snap({x: cx, y: cy, w: cw, h: ch}, 400), shot: snap(r, 300), inner: {x: (r.x - cx) / cw, y: (r.y - cy) / ch, w: r.w / cw, h: r.h / ch}, zoom: shownZoom() * (view().w / r.w)};
+  hqPending = {ctx: snap({x: cx, y: cy, w: cw, h: ch}, 400), shot: snap(r, 300), inner: {x: (r.x - cx) / cw, y: (r.y - cy) / ch, w: r.w / cw, h: r.h / ch}, zoom: cameraAppZoom(r)};
   // iOS may reload this page while you're in the Camera app, so keep what was framed
   try {
     localStorage.setItem('ff.hqpend', JSON.stringify({ctx: hqPending.ctx.toDataURL('image/jpeg', .85), shot: hqPending.shot.toDataURL('image/jpeg', .85), inner: hqPending.inner, zoom: hqPending.zoom, t: Date.now()}));
   } catch (e) {}
   showSheet();
 }
-// the zoom to use in the Camera app: a touch wider than the frame, so the whole shot fits and
-// only the edges get trimmed (zooming closer than the frame would cut part of the shot off)
+// The Camera app's zoom that just fits the shot. The site's own zoom numbers don't match the
+// Camera app's: the live video Safari gives a page is 16:9, a cut-down part of the 4:3 photo the
+// Camera app takes. So measure the shot against the full 4:3 photo instead.
+function cameraAppZoom(r) {
+  const [sw, sh] = dims(), portrait = sh > sw, A = Math.max(sw, sh) / Math.min(sw, sh), S = 4 / 3;
+  const shortCov = A >= S ? S / A : 1, longCov = A >= S ? 1 : A / S;          // how much of the photo the video covers
+  const covW = portrait ? shortCov : longCov, covH = portrait ? longCov : shortCov;
+  const Z = lens.hw ? lens.base * hwZoom : lens.base;                          // Camera-app zoom of the raw video
+  return Math.max(.5, Math.min(Z / (r.w * covW), Z / (r.h * covH)));
+}
+// a touch wider than the frame, so the whole shot fits and only the edges get trimmed
+// (zooming closer than the frame would cut part of the shot off)
 function camZoom(z) { return Math.max(.5, Math.floor(z * .92 * 10) / 10); }
+// focal length as the Camera app's dial labels it: 0.5 = 13 mm, 1 = 24, 2 = 48, 4 = 100, 8 = 200
+function mmOf(z) {
+  const preset = {.5: 13, 1: 24, 1.2: 28, 1.5: 35, 2: 48, 4: 100, 8: 200}[Math.round(z * 10) / 10];
+  if (preset) return preset;
+  const mm = z < 1 ? 13 + (z - .5) * 22 : z <= 2 ? 24 * z : z <= 4 ? 48 + (z - 2) * 26 : 25 * z;
+  return Math.round(mm);
+}
+const zlab = z => (Number.isInteger(z) ? z : z.toFixed(1)) + '×';
 function showSheet(back) {
-  const p = hqPending, z = camZoom(p.zoom), lab = (Number.isInteger(z) ? z : z.toFixed(1)) + 'x';
-  $('hqzoom').textContent = lab; $('hqzoom2').textContent = lab;
+  const p = hqPending, z = camZoom(p.zoom), lab = zlab(z), mm = mmOf(z);
+  // the lens button to tap first: the biggest one not past the target, then turn the dial
+  const stop = [.5, 1, 2, 4, 8].filter(q => q <= z + .001).pop();
+  $('hqzoom').textContent = lab; $('hqmm').textContent = `about ${mm} mm`;
+  $('hqstep').innerHTML = Math.abs(stop - z) < .05
+    ? `Tap the <b>${zlab(stop)}</b> button (${mmOf(stop)} mm).`
+    : `Tap the <b>${zlab(stop)}</b> button (${mmOf(stop)} mm), then turn the dial up to <b>${lab}</b>, about ${mm} mm.`;
   $('hqh').textContent = back ? 'Welcome back. Import your photo' : 'Take it with your Camera app';
   const c = $('hqref'); c.width = p.shot.width; c.height = p.shot.height; c.getContext('2d').drawImage(p.shot, 0, 0);
   if (!$('hqsheet').open) $('hqsheet').showModal();
-  hint(`Take it in the Camera app at ${lab}, then import it`, 'y');
+  hint(`Take it in the Camera app at ${lab} (${mm} mm), then import it`, 'y');
 }
 function clearPending() { hqPending = null; try { localStorage.removeItem('ff.hqpend'); } catch (e) {} }
 $('hqimport').addEventListener('click', () => $('libfile').click());
@@ -1217,7 +1241,7 @@ $('shut').addEventListener('click', async () => {
   }
   const fl = $('flash'); fl.style.transition = 'none'; fl.style.opacity = .8;
   requestAnimationFrame(() => { fl.style.transition = ''; fl.style.opacity = 0; });
-  const zShown = shownZoom() * (view().w / r.w);
+  const zShown = cameraAppZoom(r);   // same zoom numbers as the Camera app
   lastShot = {canvas: c, when: new Date(), zoom: zShown};
   const th = scaled(c, 96);
   $('thumb').style.backgroundImage = `url(${th.toDataURL('image/jpeg', .8)})`;
@@ -1338,7 +1362,7 @@ function shotInfo() {
   const z = lastShot.zoom, ua = navigator.userAgent;
   const device = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : '';
   const zl = z < 1 ? '.' + Math.round(z * 10) + 'x' : z.toFixed(1).replace(/\.0$/, '') + 'x';
-  return {device, line: `${Math.round(26 * z)}mm equiv · ${zl} · ${lastShot.canvas.width} \u00D7 ${lastShot.canvas.height}`, n: 1 + (shotCount % 36)};
+  return {device, line: `${mmOf(z)}mm equiv · ${zl} · ${lastShot.canvas.width} \u00D7 ${lastShot.canvas.height}`, n: 1 + (shotCount % 36)};
 }
 let shotCount = 0;
 function finished(maxSide) {
