@@ -628,7 +628,7 @@ const SEED_MONTHS = [
 function seedPillars(){
   const P=(title,goal,how,src,star=false)=>({id:uid(),title,goal,how,src,star});
   return [
-    P('Career','Out of the coordinator role (promotion or new company) by December 2027.','Two career reps a week: an application, a coffee chat, a referral ask or a skill session. Most job moves come through people, especially acquaintances, so spend half your reps talking to someone.','Granovetter, 1973 · Rajkumar et al., Science 2022',true),
+    P('Career','A job in NYC, SF or another big city (Europe if a door opens) by the end of 2028 at the latest, with an offer in hand or close by December 2027.','Two career reps a week: an application, a coffee chat, a referral ask or a skill session, aimed at your target cities. Favor companies with offices in NYC, SF and Europe. Most job moves come through people, especially acquaintances, so use alumni search and in-person trips to meet people there.','Granovetter, 1973 · Rajkumar et al., Science 2022',true),
     P('Friends','Two or three real friends in this city by December.','Join one recurring group and show up every week, say yes to one plan a week, and be the one who invites. It takes about 50 hours together to become casual friends and about 90 to become friends, so protect those hours.','Hall, 2019'),
     P('Faith','Pray every day, and never miss two days in a row.','Attach it to something you already do: “after I wake up, before I touch my phone, I pray.” If-then plans like this reliably raise follow-through.','Gollwitzer & Sheeran, 2006'),
     P('Food','Fast food down to zero, starting with a 30-day fast-food-free run in February.','Sunday meal prep, plus one go-to backup meal at home for tired nights. People who cook at home more often eat better overall.','Wolfson & Bleich, 2015'),
@@ -637,13 +637,13 @@ function seedPillars(){
     P('Conversation','One deeper conversation every week.','Ask follow-up questions: people who ask more of them are better liked. People also underestimate how much others enjoy deep talk, and how much they’re liked after a conversation. Slow your pace and let pauses sit.','Huang et al., 2017 · Kardas et al., 2022 · Boothby et al., 2018'),
     P('Steady mind','Stay yourself. No partner, boss, friend or parent gets to run your mood.','Name the feeling in words (“I’m irritated”), which calms the brain’s alarm response. Use a 24-hour rule before reacting. Write down your values so you notice when you start bending them for someone.','Lieberman et al., 2007'),
     P('Phone','Social media at 30 minutes a day or less, and the phone sleeps outside the bedroom.','Capping social media at about 30 minutes a day for three weeks reduced loneliness and depression in a randomized study. Replace the scroll with 10 pages, a walk or a call.','Hunt et al., 2018'),
-    P('Big cities','Scout two or three cities in 2027 to choose a 2028 move.','Chicago (Memorial Day), NYC (Labor Day, US Open) and San Francisco (Fleet Week) are on your timeline; drag them to fit. Meet one person in your field in each and compare pay against rent. Europe is the 2028 stretch.',''),
+    P('Big cities','NYC first, SF second, Europe if a door opens. By fall, know your city, your salary number and three people who work there.','Treat the NYC and SF trips as job-hunt trips: book three coffee chats before each one. Compare pay against rent, not pay alone. For Europe, most US citizens need an employer to sponsor a work visa, so a realistic route is joining a company with European offices and asking to transfer later. Build the move fund all year.',''),
     P('Slow down','Slow down and do one meaningful thing every day.','Breathe slowly, about 6 breaths a minute for 5 minutes. Write three good things each night for a week; in one study this lifted happiness for six months. Meaning can be small: a call home, a kind act, 20 minutes on something you love.','Lehrer & Gevirtz, 2014 · Seligman et al., 2005'),
   ];
 }
 /* ---- Suggested dates for 2027: career, faith, health, social & travel (rev 3) ---- */
 const mkE=(title,cat,m1,d1,m2,d2,goal=false,notes='')=>({id:uid(),title,cat,s:idx(m1,d1),e:idx(m2,d2),goal,notes});
-const SEED_REV=4;
+const SEED_REV=5;
 function suggestedEvents(){
   const E=mkE, one=(t,m,d,goal,notes,cat='event')=>E(t,cat,m,d,m,d,goal,notes);
   return [
@@ -699,6 +699,47 @@ function suggestedEvents(){
     one('Holiday party: meet 3 new people',11,10,true,'Holiday parties are some of the best networking of the year. Ask follow-up questions.'),
     one('Christmas Eve',11,24,false,''),
     one('Year review: what mattered?',11,31,false,'Three good things from 2027, what to keep, what to drop, the 2028 goal.'),
+    // ---- rev 5: big-city job hunt + a fuller year ----
+    one('Open a “Move fund” savings account',0,2,false,'Set an automatic transfer every payday. A move to NYC or SF means first month’s rent, a deposit and movers up front.'),
+    one('Pick 15 target companies (NYC / SF)',0,9,true,'Favor companies with offices in NYC, SF and Europe: one job there can open all three doors.'),
+    one('Visit a church nearby',0,24,false,'Try two or three in January and commit to one by February. Same faces every week.'),
+    one('Game night at your place',0,30,false,'Invite a coworker or two plus anyone from church or the gym. Hosting makes you the connector.'),
+    one('Fitness baseline test',1,6,false,'Log a mile time, push-ups and your main lifts. Retest in June and December to see real progress.'),
+    one('Cook a new recipe with friends',1,20,false,'Cooking together beats fast food and counts as hang-out time.'),
+    one('LinkedIn: add NYC / SF as job locations',1,22,true,'Recruiters search by location. Add your target cities to your Open to Work job preferences (recruiters only).'),
+    one('Fast-food-free 30: done!',2,3,false,'30 days down. Keep the Sunday meal prep going.'),
+    one('Gym foundation complete',2,10,false,'66 days. This is roughly when a habit starts to feel automatic.'),
+    one('Spring declutter',2,20,false,'Less stuff means an easier and cheaper move to a new city.'),
+    one('Research Europe work paths',2,24,true,'Look up which target companies have offices in London, Dublin, Amsterdam or Berlin, and how their internal transfers work.'),
+    one('Alumni coffee chats: NYC / SF',3,1,true,'LinkedIn alumni search: filter by school, city and company. Alumni are more likely to say yes to a 20-minute call.'),
+    one('Volunteer day',3,17,false,'Food bank, park clean-up or a church service project.'),
+    one('Phone reset done: keep what worked',3,30,false,'Keep the limits that helped and drop the ones that didn’t.'),
+    one('Move fund check',3,30,false,'On track? Raise the auto-transfer if you can.'),
+    one('Mother’s Day',4,9,false,''),
+    one('Hike + picnic with the club crew',4,22,false,'Low-cost, outdoors, and it gives you a reason to text the group.'),
+    one('Post your skill project on LinkedIn',5,5,true,'Visible proof of work helps recruiters in target cities find you.'),
+    one('Father’s Day',5,20,false,''),
+    one('Longest day: sunrise walk + journal',5,21,false,'Slow morning, phone at home. Write what’s mattered so far this year.'),
+    one('Fitness retest',5,26,false,'Same tests as February. Compare.'),
+    one('Beach / pool day with friends',6,10,false,''),
+    one('Know your number: NYC / SF salaries',6,15,true,'Compare salary ranges for your target role with the cost of living. Know your number before interviews start.'),
+    one('Move fund check',6,30,false,'Halfway through the year: what does the fund cover so far?'),
+    one('Outdoor movie or concert in the park',7,7,false,'Most cities run free summer series. Say yes to one.'),
+    one('Book 3 NYC coffee chats',7,20,true,'Two weeks before the Labor Day trip. Ask for 20 minutes and keep it to 20 minutes.'),
+    one('9/11 Day of Service',8,11,false,'A national day of service: volunteer and remember.'),
+    one('Book 3 SF coffee chats',8,24,true,'Two weeks before Fleet Week weekend.'),
+    one('Football Sunday watch party',8,26,false,'Host or join one. Easy weekly excuse to see the same people all fall.'),
+    one('Fall hike / apple picking',9,2,false,''),
+    one('Move fund check',9,29,false,'If an offer lands, this is your moving budget.'),
+    one('Halloween party',9,30,false,'Say yes to the invite, or host one.'),
+    one('Food bank volunteer shift',10,13,false,'Before Thanksgiving, when they need the most help.'),
+    one('Friendsgiving',10,20,false,'Host it: everyone brings one dish. A good test of how far the friendships have come.'),
+    one('Black Friday: interview outfit',10,26,false,'One well-fitting suit or blazer for final rounds. Fit matters more than brand.'),
+    one('Christmas lights night',11,4,false,''),
+    one('Move fund check: ready for 2028?',11,15,false,'Enough for first month, deposit and movers?'),
+    one('Host a small holiday dinner',11,18,false,''),
+    one('Write thank-you notes',11,20,false,'To the people who took your calls this year. They’ll remember it.'),
+    one('Fitness retest: year-end',11,27,false,'Compare against February and June.'),
     // Plans, bookings & outings
     one('Book the Chicago trip',2,1,false,'Domestic flights are usually cheapest booked 1–3 months out.'),
     one('Opening Day: catch a game',3,3,false,'Baseball season starts in late March / early April. Bring a coworker or someone from the club: 3 hours of easy conversation.'),
@@ -711,8 +752,8 @@ function suggestedEvents(){
     E('Spring recharge trip','location',3,22,3,25,false,'Somewhere slow within a short flight or drive: a beach or a national park. Phone mostly off. This one is for the “slow down” goal.'),
     E('Chicago · Memorial Day weekend','location',4,29,4,31,false,'Cubs game at Wrigley, the architecture boat tour, the Riverwalk. Walk a neighborhood you could see yourself living in: it’s 2028 research too.'),
     E('Lake weekend with new friends','location',6,23,6,25,false,'Rent a cabin or a lake house and invite the club / league people. Shared trips turn acquaintances into friends fast.'),
-    E('NYC · US Open + Labor Day','location',8,3,8,6,false,'The US Open usually runs late Aug to mid-Sep; early-round grounds passes are the cheap way in. Confirm dates. Meet one person in your field while you’re there.'),
-    E('San Francisco · Fleet Week','location',9,8,9,11,false,'Fleet Week air shows and the free Hardly Strictly Bluegrass festival usually land around this long weekend. Confirm dates. Add a San Diego day if flights work.'),
+    E('NYC · US Open + Labor Day','location',8,3,8,6,false,'Job-hunt trip #1, your top city. Book three coffee chats with people in your field before you go, then enjoy the US Open (usually late Aug to mid-Sep; early-round grounds passes are cheap). Confirm dates.'),
+    E('San Francisco · Fleet Week','location',9,8,9,11,false,'Job-hunt trip #2. Book three coffee chats before you go. Fleet Week air shows and the free Hardly Strictly Bluegrass festival usually land around this long weekend; confirm dates.'),
     E('Home for Thanksgiving','location',10,24,10,28,false,'Placeholder: drag to your real dates.'),
     E('Home for the holidays','location',11,23,11,27,false,'Placeholder: drag to your real dates.'),
   ];
@@ -723,7 +764,7 @@ function seedState(){
   const W=(title,short,days,goal=false)=>({id:uid(),title,short,days,goal,done:{}});
   return {
     v:2, rev:SEED_REV,
-    goal:{name:'Next-level career move', start:0, current:0, target:100, unit:'career reps'},
+    goal:{name:'Big-city career move', start:0, current:0, target:100, unit:'career reps'},
     milestones:{},
     events:[
       E('Career audit + résumé','project',0,11,0,24,true,'Rewrite around results, not duties.'),
@@ -769,10 +810,17 @@ let circleMode=false, selItem=null;
 /** one-time merge of newer suggested dates into saved data, keeping the user's own edits */
 function mergeSuggestions(s){
   if((s.rev||2)>=SEED_REV) return;
+  if(s.goal.name==='Next-level career move') s.goal.name='Big-city career move';
+  for(const p of s.pillars||[]){
+    if(p.goal==='Out of the coordinator role (promotion or new company) by December 2027.'){ p.goal='A job in NYC, SF or another big city (Europe if a door opens) by the end of 2028 at the latest, with an offer in hand or close by December 2027.'; p.how='Two career reps a week: an application, a coffee chat, a referral ask or a skill session, aimed at your target cities. Favor companies with offices in NYC, SF and Europe. Most job moves come through people, especially acquaintances, so use alumni search and in-person trips to meet people there.'; }
+    if(p.goal==='Scout two or three cities in 2027 to choose a 2028 move.'){ p.goal='NYC first, SF second, Europe if a door opens. By fall, know your city, your salary number and three people who work there.'; p.how='Treat the NYC and SF trips as job-hunt trips: book three coffee chats before each one. Compare pay against rent, not pay alone. For Europe, most US citizens need an employer to sponsor a work visa, so a realistic route is joining a company with European offices and asking to transfer later. Build the move fund all year.'; }
+  }
+  for(const e of s.events){ const t=e.title.toLowerCase(); if(t==='nyc · us open + labor day'||t==='san francisco · fleet week'){ const f=suggestedEvents().find(x=>x.title.toLowerCase()===t); if(f) e.notes=f.notes; } }
   const old=new Set(['chicago scouting','nyc / nj scouting','san diego / sf scouting']);
   s.events=s.events.filter(e=>!old.has(e.title.toLowerCase()));
   const have=new Set(s.events.map(e=>e.title.toLowerCase()));
   for(const e of suggestedEvents()) if(!have.has(e.title.toLowerCase())) s.events.push(e);
+  if(s.boards && s.boards.annual && (s.rev||2)<5 && !s.boards.annual.some(i=>/new york/i.test(i.text||''))){ const mx=Math.max(0,...s.boards.annual.map(i=>i.z)); s.boards.annual.push({id:uid(),type:'note',style:'accent',kick:'Two years, max',text:'Next stop: *New York*.',x:38,y:36,w:22,rot:-2,z:mx+1}); }
   s.circles=s.circles||{}; if((s.rev||2)<3) for(const i of SUGGESTED_CIRCLES) s.circles[i]=true;
   s.rev=SEED_REV;
 }
@@ -1547,8 +1595,8 @@ const BOARD_WORDS=[
   ['Lay the *foundation*.','Pray first. Then plan.'],['Your people are *out there*.','Same room, every week.'],['Say *yes* more.','Ask one more question.'],['Less scroll, *more life*.','Phone sleeps outside.'],['Sharpen *the edge*.','Skills you can prove.'],['Halfway. *Be honest.*','Ask for what you want.'],['Go *after it*.','Referrals over randoms.'],['See the *bigger map*.','Chicago. NYC. San Diego.'],['Slow voice. *Steady mind.*','Pause before you answer.'],['Stay *in the middle*.','24 hours before you react.'],['Gratitude over *grind*.','Three good things, every night.'],['Decide and *move*.','2028 is already loading.'],
 ];
 function seedBoard(key){
-  const annual=key==='annual', m=annual?0:+key, th=annual?'Out of the coordinator chair by December.':(state.months[m].theme||`${MNAMES[m]}, *on purpose*.`);
-  const words=annual?['Slow down. *Mean it.*','Pray. Lift. Reach out.']:BOARD_WORDS[m];
+  const annual=key==='annual', m=annual?0:+key, th=annual?'NYC · SF · Europe. Two years, max.':(state.months[m].theme||`${MNAMES[m]}, *on purpose*.`);
+  const words=annual?['Next stop: *New York*.','Pray. Lift. Reach out.']:BOARD_WORDS[m];
   const arts=['summit','waves','orbit','moon','pines','door'];
   const a1=arts[(m)%6], a2=arts[(m+2)%6], a3=arts[(m+4)%6];
   const g=state.goal;
