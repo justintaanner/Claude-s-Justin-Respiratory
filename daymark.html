@@ -658,9 +658,14 @@ function seedPillars(){
 }
 /* ---- Suggested dates for 2027: money, faith, health, Houston outings & travel ---- */
 const mkE=(title,cat,m1,d1,m2,d2,goal=false,notes='')=>({id:uid(),title,cat,s:idx(m1,d1),e:idx(m2,d2),goal,notes});
-const SEED_REV=7;
+const SEED_REV=8;
+const MEET_TIP={
+  'nyc test run (off-peak)':'Meet people: a church young-adults night, a free run club, a walking or food tour, dinner at the bar. Opener: “I’m visiting from Houston and thinking about moving here. Which neighborhood would you live in?”',
+  'chicago test run (shoulder season)':'Meet people: a lakefront run club, a walking or food tour, a church young-adults night, a Cubs or Bears game at a sports bar. Opener: “I’m visiting from Houston and thinking about moving here. Which neighborhood would you live in?”',
+  'san francisco test run (post-thanksgiving lull)':'Meet people: a run club, a drop-in climbing gym, a walking or food tour, a church young-adults night. Opener: “I’m visiting from Houston and thinking about moving here. Which neighborhood would you live in?”',
+};
 function suggestedEvents(){
-  const E=mkE, one=(t,m,d,goal,notes,cat='event')=>E(t,cat,m,d,m,d,goal,notes);
+  const E=(t,c,m1,d1,m2,d2,g,n='')=>mkE(t,c,m1,d1,m2,d2,g,MEET_TIP[t.toLowerCase()]?n+'\n\n'+MEET_TIP[t.toLowerCase()]:n), one=(t,m,d,goal,notes,cat='event')=>E(t,cat,m,d,m,d,goal,notes);
   const H='Houston', CONF=' Usually around this date; confirm before you go.';
   return [
     // ---- Projects (multi-week) ----
@@ -756,6 +761,10 @@ function suggestedEvents(){
     one('Book Thanksgiving + Christmas flights',8,27,false,'Holiday fares climb fast after October. Look at flying on the holidays themselves.'),
     one('Price a Europe trip',7,9,false,'Just a look. Europe is usually cheapest and least crowded November to March (outside the holidays); April–May and September–October are the sweet-spot shoulder seasons. Set a fare alert.'),
     one('City compare: rent, groceries, commute',8,25,false,'Right after Chicago: write down what surprised you about cost and day-to-day life in each city so far.'),
+    // ---- Meeting people on trips ----
+    one('Line up people in NYC',0,19,false,'Two weeks out. Text everyone: “I’ll be in NYC Feb 2–5, who do you know there?” Friends of friends, cousins, coworkers, people from your school or church. Set your dating/friend apps to NYC a few days early (Bumble’s Travel Mode is a paid feature), and look on Meetup and Eventbrite for run clubs, trivia and young-adult church nights during your dates.'),
+    one('Line up people in Chicago',8,7,false,'Two weeks out. Ask your network who they know in Chicago, set your apps to Chicago a few days early, and save 2–3 events (a run club, trivia, a church young-adults night) for your trip nights.'),
+    one('Line up people in San Francisco',10,16,false,'Two weeks out. Ask your network who they know in the Bay Area, set your apps to SF a few days early, and save 2–3 events for your trip nights.'),
     // ---- Friends: the step-by-step ----
     one('Pick your one weekly thing',0,9,false,'Same people, same time, every week, with something to do side by side. Best bets: a social sports league (kickball, volleyball, soccer), a run club, a bouldering gym, a BJJ or boxing gym, a church young-adults group, or a weekly volunteer shift. Pick one you’d enjoy even if nobody talked to you.'),
     one('Try Bumble BFF + Meetup',0,12,false,'Search Houston groups for your age and interests (hiking, board games, young professionals, faith). Go to one event; go back to the ones with regulars.'),
@@ -850,6 +859,11 @@ function mergeSuggestions(s){
     if(s.annualTheme==='Slow down. Mean it.') s.annualTheme='Slow down. Save up. Mean it.';
   }
   if((s.rev||2)<3||(s.rev||2)<6) for(const i of SUGGESTED_CIRCLES) s.circles[i]=true;
+  if((s.rev||2)<8 && (s.rev||2)>=7){
+    for(const e of s.events){ const t=MEET_TIP[e.title.toLowerCase()]; if(t && !(e.notes||'').includes('Meet people:')) e.notes=(e.notes?e.notes+'\n\n':'')+t; }
+    const have=new Set(s.events.map(e=>e.title.toLowerCase()));
+    for(const e of suggestedEvents()) if(!have.has(e.title.toLowerCase())) s.events.push(e);
+  }
   if((s.rev||2)<7){
     const drop=new Set(['spring recharge trip','chicago · memorial day weekend','hill country weekend','nyc · us open + labor day','san francisco · fleet week','home for thanksgiving','home for the holidays','book the chicago trip','book nyc + us open tickets','book the san francisco trip','price a europe trip','city compare: rent, groceries, commute','live show night']);
     s.events=s.events.filter(e=>!drop.has(e.title.toLowerCase()));
@@ -1867,7 +1881,7 @@ function openEventModal(id, pre={}){
       <label class="f"><span>Short label (calendar)</span><input id="fS" value="${esc(d.short)}" placeholder="e.g. YouTube"></label>`
     : `<div class="row2"><label class="f"><span>Start</span><input type="date" id="fS1" min="2027-01-01" max="2027-12-31" value="${toISO(d.s)}"></label><label class="f"><span>End</span><input type="date" id="fE1" min="2027-01-01" max="2027-12-31" value="${toISO(d.e)}"></label></div>`}
     <div class="toggle ${d.goal?'on':''}" id="fG"><div class="tl"><span class="ring"></span><div>Linked to goal<small>${esc(state.goal.name)} — light it up</small></div></div><span class="sw"></span></div>
-    ${d.cat==='weekly'?'':`<label class="f"><span>Notes</span><textarea id="fN" placeholder="Optional">${esc(d.notes)}</textarea></label>`}
+    ${d.cat==='weekly'?'':`<label class="f"><span>Notes</span><textarea id="fN" placeholder="Optional" style="min-height:${d.notes&&d.notes.length>140?150:70}px">${esc(d.notes)}</textarea></label>`}
    </div>
    <div class="mfoot">${id?`<button class="btn danger" id="fDel">${ic('trash')}Delete</button>`:''}<div class="r"><button class="btn ghost" id="fCancel">Cancel</button><button class="btn primary" id="fSave">${id?'Save':'Add'}</button></div></div>`;
   const sync=()=>{ const t=$('#fT'); if(t) d.title=t.value; const s=$('#fS1'),e=$('#fE1'); if(s){ const v=fromISO(s.value); if(v!==null) d.s=v; } if(e){ const v=fromISO(e.value); if(v!==null) d.e=v; } const sh=$('#fS'); if(sh) d.short=sh.value; const n=$('#fN'); if(n) d.notes=n.value; };
