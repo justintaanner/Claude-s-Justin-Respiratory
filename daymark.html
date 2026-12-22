@@ -613,6 +613,20 @@ const LS_KEY='daymark.2027.v2', LS_UI='daymark.2027.ui';
 const OLD_THEMES=['Lay the foundation','Find your people','Say yes more','Less scroll, more life','Sharpen the edge','Halfway honest','Go after it','See the bigger map','Interview season','Stay in the middle','Gratitude over grind','Decide and move'];
 const DEFAULT_THEMES=['Lay the foundation','Know your numbers','Make Houston yours','Less scroll, more life','Learn something','Halfway honest','Beat the heat','Spend less, live more','See the bigger map','Stay in the middle','Gratitude over grind','Decide and move'];
 const SEED_MONTHS = [
+  {s:'Pay yourself first. Set the move fund to pull money automatically every payday: automatic saving beats willpower because doing nothing now works in your favor (Thaler & Benartzi, 2004). Start the gym and daily prayer at fixed times. New habits take about 66 days on average to feel automatic (Lally et al., 2010), so expect January and February to feel forced.', a:['Open the move fund + set an automatic transfer every payday','Lock gym days + time: Mon / Wed / Fri','Set the cue: “after I wake up, before my phone, I pray”','Pick your one weekly thing (league, run club, climbing gym, church group)']},
+  {s:'Know your numbers. Track every dollar for 30 days so you know where it actually goes, and check your credit score: NYC landlords look at it closely. The fast-food-free month saves money too, so move what you would have spent into the fund. NYC test run Feb 2–5: the cheapest, quietest week of the city’s year.', a:['Track every dollar for 30 days','Check your credit score (free)','Start the 30-day fast-food-free run','NYC: Restaurant Week + Broadway Week deals']},
+  {s:'Make Houston yours. Go places alone: the Rodeo, a free museum Thursday, a new park. People who explore more varied places day to day report feeling happier (Heller et al., 2020). Going solo is normal, and nobody is watching as closely as it feels.', a:['Go to the Rodeo (solo is completely normal)','One free museum Thursday','First invite: food after your weekly thing']},
+  {s:'Phone reset. Capping social media at about 30 minutes a day for three weeks reduced loneliness and depression in a randomized study (Hunt et al., 2018). Replace the scroll with something, don’t just remove it.', a:['Set app limits: 30 min of social media total','Move the charger out of the bedroom','Tax refund → straight into the move fund']},
+  {s:'Learn something just because you want to: a language (useful for Europe), cooking, photography, an online course. Pick one, book the time, and finish it.', a:['Pick one course or skill','Book 2 study blocks a week','Spring recharge trip (May 11–14)']},
+  {s:'Halfway check. Is the move fund near $5,000? Retest your fitness, look at your skin, review the supporting goals. Keep what works, change what doesn’t, drop what doesn’t matter. Hurricane season starts June 1, so build a kit now.', a:['Move fund: $5,000 by June 30?','Fitness retest','Build a hurricane kit']},
+  {s:'Houston summer: train early before the heat, stay cool indoors in the afternoon, and get out of town for a weekend. Plenty of water and an indoor backup plan keep the gym streak alive.', a:['Switch workouts to early mornings','Book Chicago (Sep 21–24)','Host a low-key game or watch night']},
+  {s:'No-spend August: essentials only for one month, and every dollar you don’t spend goes to the move fund. Write the rules first (rent, groceries, gas, tithe = yes; takeout, impulse buys = no).', a:['Write your no-spend rules','Cancel 2 subscriptions you don’t use','Set a budget for the Chicago trip']},
+  {s:'Chicago test run, midweek after Labor Day: summer crowds are gone and the weather is usually mild. Live like you already moved there: take the L at rush hour, walk neighborhoods, price groceries. Fall church small groups start now too.', a:['Walk 2 neighborhoods you could live in','Compare rent: Houston vs. NYC vs. Chicago vs. SF','Join a fall small group / Bible study']},
+  {s:'Steady under pressure. Name the feeling in words to take its edge off (Lieberman et al., 2007), breathe slowly at about 6 breaths a minute, and wait 24 hours before reacting to anyone’s BS.', a:['5 minutes of slow breathing daily','Use the 24-hour rule at least once','Hill Country midweek (Oct 3–5)']},
+  {s:'Write three good things each night for a week. In one study, doing this lifted happiness for six months (Seligman et al., 2005). At open enrollment, make sure you get the full 401(k) match: it’s free money.', a:['Three good things for 7 nights','Check the 401(k) match at open enrollment','Friendsgiving: invite the regulars','Pack for San Francisco (Nov 30)']},
+  {s:'Decide and move. Count the fund, write the 2028 goal, and pick the city. The money you saved this year is what turns “someday” into a date.', a:['Move fund: $10,000?','Write the 2028 goal','Review the year: what actually mattered?']},
+];
+const SEED_MONTHS_V6 = [
   {s:'Pay yourself first. Set the move fund to pull money automatically every payday: automatic saving beats willpower because doing nothing now works in your favor (Thaler & Benartzi, 2004). Start the gym and daily prayer at fixed times. New habits take about 66 days on average to feel automatic (Lally et al., 2010), so expect January and February to feel forced.', a:['Open the move fund + set an automatic transfer every payday','Lock gym days + time: Mon / Wed / Fri','Set the cue: “after I wake up, before my phone, I pray”']},
   {s:'Know your numbers. Track every dollar for 30 days so you know where it actually goes, and check your credit score: NYC landlords look at it closely. The fast-food-free month saves money too, so move what you would have spent into the fund.', a:['Track every dollar for 30 days','Check your credit score (free)','Start the 30-day fast-food-free run']},
   {s:'Make Houston yours. Go places alone: the Rodeo, a free museum Thursday, a new park. People who explore more varied places day to day report feeling happier (Heller et al., 2020). Going solo is normal, and nobody is watching as closely as it feels.', a:['Go to the Rodeo (solo is completely normal)','One free museum Thursday','Pick a spring rec league or class you’d enjoy']},
@@ -630,7 +644,7 @@ function seedPillars(){
   const P=(title,goal,how,src,star=false)=>({id:uid(),title,goal,how,src,star});
   return [
     P('Move fund','$10,000 saved by December, so a 2028 move to NYC, SF or Europe is a choice, not a scramble.','Automatic transfer every payday, plus a 10-minute money check every Saturday. Automatic saving beats willpower. NYC landlords commonly want yearly income around 40× the monthly rent and a solid credit score, plus first month’s rent and a security deposit up front (New York caps deposits at one month’s rent).','Thaler & Benartzi, 2004',true),
-    P('Become a regular','No pressure on friends this year. Just become a regular somewhere.','Friendships usually grow out of seeing the same people again and again, not from forcing it. A weekly class, rec league, gym time slot or church service does that for you. Showing up is the whole job for now. It takes about 50 hours around someone to become casual friends, and that adds up on its own.','Hall, 2019'),
+    P('Friends','2–3 people you could text on a bad day by December.','Pick ONE weekly thing with the same people every week and something to do side by side: a rec league, run club, climbing gym, church small group or a regular volunteer shift. Go every week, arrive early, stay a little late. After 3–4 weeks, invite: “a few of us are grabbing tacos after, want to come?” Follow up within 2 days. It takes about 50 hours together to become casual friends and about 90 to become friends. People like you more than you think, and appreciate being reached out to more than you expect.','Hall, 2019 · Boothby et al., 2018 · Liu et al., 2022'),
     P('Faith','Pray every day, and never miss two days in a row.','Attach it to something you already do: “after I wake up, before I touch my phone, I pray.” If-then plans like this reliably raise follow-through.','Gollwitzer & Sheeran, 2006'),
     P('Food','Fast food down to zero, starting with a 30-day fast-food-free run in February.','Sunday meal prep, plus one go-to backup meal at home for tired nights. People who cook at home more often eat better overall. Bonus: it’s the easiest money to move into the fund.','Wolfson & Bleich, 2015'),
     P('Gym','Three workouts a week, every week: 150 in 2027.','Same days, same time, bag packed by the door. The first two months are the hard part. Guidelines call for 150+ minutes of activity and 2+ strength days a week. Train early in the Houston summer.','Lally et al., 2010 · WHO, 2020'),
@@ -644,7 +658,7 @@ function seedPillars(){
 }
 /* ---- Suggested dates for 2027: money, faith, health, Houston outings & travel ---- */
 const mkE=(title,cat,m1,d1,m2,d2,goal=false,notes='')=>({id:uid(),title,cat,s:idx(m1,d1),e:idx(m2,d2),goal,notes});
-const SEED_REV=6;
+const SEED_REV=7;
 function suggestedEvents(){
   const E=mkE, one=(t,m,d,goal,notes,cat='event')=>E(t,cat,m,d,m,d,goal,notes);
   const H='Houston', CONF=' Usually around this date; confirm before you go.';
@@ -708,7 +722,7 @@ function suggestedEvents(){
     one('Buffalo Bayou kayak or bike',4,15,false,'Rent a kayak or a B-cycle and follow the bayou downtown.'),
     one('Galveston beach day',5,5,false,'About an hour away. Go early, before the heat.'),
     one('Juneteenth at Emancipation Park',5,19,false,'Houston and Galveston are where Juneteenth began. Emancipation Park usually holds a celebration.'),
-    one('Live show night',5,12,false,'A concert, comedy show or jazz bar. One ticket, no pressure.'),
+    one('Live show night',5,12,false,'A concert, comedy show or jazz bar. Invite someone from your weekly thing; go solo if they can’t.'),
     one('Freedom Over Texas fireworks',6,4,false,'Houston’s July 4 festival downtown.'+CONF),
     one('Hurricane season starts: build a kit',5,1,false,'Water, batteries, flashlight, first aid, copies of documents. Know your evacuation zone, and check that renter’s insurance covers you.'),
     one('Houston Restaurant Weeks: one sit-down meal',7,21,false,'Usually in August. Fixed-price menus, and part of the money goes to the Houston Food Bank. Within the no-spend rules? Your call.'),
@@ -726,19 +740,32 @@ function suggestedEvents(){
     one('Texans game',8,26,false,'Single seats are cheaper and you can usually get a better one.'),
     one('Bayou City Art Festival',9,2,false,'Outdoor art festival at Memorial Park, usually in the fall.'+CONF),
     one('Pumpkin patch + fall drive',9,30,false,'Low-key Saturday. Coffee, a drive out of the city, no plan.'),
-    // ---- Trips & vacations ----
-    E('Spring recharge trip','location',3,22,3,25,false,'Somewhere slow: New Orleans, a beach or a state park. Phone mostly off. This one is for the “slow down” goal.'),
-    E('Chicago · Memorial Day weekend','location',4,29,4,31,false,'Cubs game at Wrigley, the architecture boat tour, the Riverwalk. A big-city vacation with nothing to prove.'),
-    E('Hill Country weekend','location',6,23,6,25,false,'Fredericksburg, swimming holes, Austin for a night. About 3–4 hours’ drive.'),
-    E('NYC · US Open + Labor Day','location',8,3,8,6,false,'Big-city test run: ride the subway at rush hour, walk neighborhoods you could live in, price a week of groceries. The US Open usually runs late Aug to mid-Sep; early-round grounds passes are cheap. Confirm dates.'),
-    E('San Francisco · Fleet Week','location',9,8,9,11,false,'Big-city test run #2. Fleet Week air shows and the free Hardly Strictly Bluegrass festival usually land around this long weekend; confirm dates.'),
-    E('Home for Thanksgiving','location',10,24,10,28,false,'Placeholder: drag to your real dates.'),
-    E('Home for the holidays','location',11,23,11,27,false,'Placeholder: drag to your real dates.'),
-    one('Book the Chicago trip',2,1,false,'Domestic flights are usually cheapest booked 1–3 months out. Budget it so it doesn’t eat the move fund.'),
-    one('Book NYC + US Open tickets',5,1,false,'Grounds passes for the early rounds go on sale ahead of the tournament.'),
-    one('Book the San Francisco trip',6,12,false,'About 3 months out from Fleet Week weekend.'),
-    one('Price a Europe trip',7,9,false,'Just a look: Christmas markets in December, or a spring 2028 trip. Set a fare alert.'),
-    one('City compare: rent, groceries, commute',8,18,false,'Right after NYC: write down what surprised you about cost and day-to-day life.'),
+    // ---- Trips: off-peak, midweek, cheapest & least crowded ----
+    E('NYC test run (off-peak)','location',1,2,1,5,false,'Late January to February is NYC’s slowest, cheapest stretch: hotel rates drop to their lowest of the year after the holidays. NYC Restaurant Week and Broadway Week (2-for-1 tickets) usually run then too. Midweek, and before the Super Bowl / Presidents Day weekend. Cold: pack layers. Ride the subway at rush hour and walk neighborhoods you could live in.'),
+    E('Spring recharge trip','location',4,11,4,14,false,'Mid-May sits between spring break and summer vacation, so beaches and towns are quieter and cheaper. New Orleans after Jazz Fest (usually late April to early May), or a Gulf beach before school lets out. Phone mostly off.'),
+    E('Chicago test run (shoulder season)','location',8,21,8,24,false,'After Labor Day, once school is back in, travel drops off and late-September Chicago weather is usually mild. Weekdays beat weekends. Check that no huge convention is on at McCormick Place.'),
+    E('Hill Country midweek','location',9,3,9,5,false,'October midweek: summer crowds gone, cooler weather, and lodging in Fredericksburg or Wimberley is usually cheaper Sunday to Thursday. About 3–4 hours’ drive.'),
+    E('San Francisco test run (post-Thanksgiving lull)','location',10,30,11,3,false,'The weeks between Thanksgiving and mid-December are one of the slowest travel stretches of the year, so flights and hotels are cheap. SF hotel prices jump during big conventions, so check the Moscone Center calendar before booking.'),
+    E('Home for Thanksgiving','location',10,24,10,28,false,'Placeholder. The busiest days are usually the Tuesday and Wednesday before and the Sunday after. Flying on Thanksgiving morning or coming back Monday is usually cheaper and calmer.'),
+    E('Home for the holidays','location',11,23,11,27,false,'Placeholder. Christmas Eve and Christmas Day are usually the calmest, cheapest flying days of that week; Dec 26 to Jan 2 is the crush.'),
+    one('Book the NYC trip',0,4,false,'Domestic fares are usually best about 1–3 months out, so book in the next week or two. Fly Tue/Wed. Set a Google Flights price alert.'),
+    one('Book the spring recharge trip',2,15,false,'About 8 weeks out.'),
+    one('Book the Chicago trip',6,12,false,'About 10 weeks out. Budget it so it doesn’t eat the move fund.'),
+    one('Book Hill Country lodging',7,30,false,'Sunday–Tuesday nights are usually the cheapest.'),
+    one('Book the San Francisco trip',8,13,false,'About 11 weeks out. Check the Moscone convention calendar first.'),
+    one('Book Thanksgiving + Christmas flights',8,27,false,'Holiday fares climb fast after October. Look at flying on the holidays themselves.'),
+    one('Price a Europe trip',7,9,false,'Just a look. Europe is usually cheapest and least crowded November to March (outside the holidays); April–May and September–October are the sweet-spot shoulder seasons. Set a fare alert.'),
+    one('City compare: rent, groceries, commute',8,25,false,'Right after Chicago: write down what surprised you about cost and day-to-day life in each city so far.'),
+    // ---- Friends: the step-by-step ----
+    one('Pick your one weekly thing',0,9,false,'Same people, same time, every week, with something to do side by side. Best bets: a social sports league (kickball, volleyball, soccer), a run club, a bouldering gym, a BJJ or boxing gym, a church young-adults group, or a weekly volunteer shift. Pick one you’d enjoy even if nobody talked to you.'),
+    one('Try Bumble BFF + Meetup',0,12,false,'Search Houston groups for your age and interests (hiking, board games, young professionals, faith). Go to one event; go back to the ones with regulars.'),
+    one('First invite',2,13,false,'After 3–4 weeks of seeing the same faces: “A few of us are grabbing food after, want to come?” Group invites are lower pressure. If it’s a no, ask again another week.'),
+    one('Get 2 numbers',3,24,false,'“We should do this again, what’s your number?” Then actually text within 2 days with something specific.'),
+    one('Friend check: who would you text?',5,27,false,'Name the people you’d text on a bad day. Who are you closest to becoming friends with? Invite them to something one-on-one.'),
+    one('Host a low-key night',6,17,false,'Game night or a watch party with 3–5 people from your weekly thing. Hosting makes you the connector, and nobody expects it to be fancy.'),
+    one('Join a small group / Bible study',8,19,false,'Many churches launch new groups in September. A small group is built for exactly this: the same people, weekly, going deeper.'),
+    one('Friendsgiving: invite the regulars',10,20,false,'Everyone brings one dish. Even 3 people counts.'),
+    one('Work holiday party: say yes',11,10,false,'Go, stay an hour, ask follow-up questions. Coworkers count as people too.'),
     // ---- Admin, holidays & reflection ----
     one('MLK Day of Service',0,18,false,'A national day of service. Volunteer for a few hours.'),
     one('Mother’s Day',4,9,false,''),
@@ -760,6 +787,7 @@ const SEED_WEEKLY=()=>{ const W=(title,short,days,goal=false)=>({id:uid(),title,
   W('Gym','Gym',[0,2,4]),
   W('Read 20 minutes','Read',[1]),
   W('Try one new spot in Houston','New spot',[3]),
+  W('Show up to your weekly thing','Show up',[3]),
   W('Money check: log spending + savings','Money',[5],true),
   W('Meal prep','Meal prep',[6]),
   W('Screen-time check','Screen check',[6]),
@@ -822,6 +850,16 @@ function mergeSuggestions(s){
     if(s.annualTheme==='Slow down. Mean it.') s.annualTheme='Slow down. Save up. Mean it.';
   }
   if((s.rev||2)<3||(s.rev||2)<6) for(const i of SUGGESTED_CIRCLES) s.circles[i]=true;
+  if((s.rev||2)<7){
+    const drop=new Set(['spring recharge trip','chicago · memorial day weekend','hill country weekend','nyc · us open + labor day','san francisco · fleet week','home for thanksgiving','home for the holidays','book the chicago trip','book nyc + us open tickets','book the san francisco trip','price a europe trip','city compare: rent, groceries, commute','live show night']);
+    s.events=s.events.filter(e=>!drop.has(e.title.toLowerCase()));
+    const have=new Set(s.events.map(e=>e.title.toLowerCase()));
+    for(const e of suggestedEvents()) if(!have.has(e.title.toLowerCase())) s.events.push(e);
+    s.pillars=(s.pillars||[]).map(p=>p.title==='Become a regular'?seedPillars().find(x=>x.title==='Friends'):p);
+    const wh=new Set(s.weekly.map(w=>w.title.toLowerCase()));
+    for(const w of SEED_WEEKLY()) if(!wh.has(w.title.toLowerCase())) s.weekly.push(w);
+    s.months.forEach((mo,i)=>{ if(mo.strategy===SEED_MONTHS_V6[i].s){ const done=new Set(mo.actions.filter(a=>a.done).map(a=>a.text)); mo.strategy=SEED_MONTHS[i].s; mo.actions=SEED_MONTHS[i].a.map(t=>({id:uid(),text:t,done:done.has(t)})); } });
+  }
   s.rev=SEED_REV;
 }
 function load(){
@@ -1592,7 +1630,7 @@ const ART = {
   door:`<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#0E0F11"/><g fill="none" stroke="#F2EFE9" stroke-width=".55">${[0,1,2,3,4].map(i=>`<rect x="${10+i*7}" y="${12+i*6}" width="${80-i*14}" height="${80-i*10}" opacity="${.8-i*.13}"/>`).join('')}</g><path d="M44 72 V52 a6 6 0 0 1 12 0 V72 Z" fill="#F2EFE9" opacity=".85"/></svg>`,
 };
 const BOARD_WORDS=[
-  ['Lay the *foundation*.','Pray first. Then plan.'],['Know your *numbers*.','Every dollar has a job.'],['Make Houston *yours*.','Go alone. Go anyway.'],['Less scroll, *more life*.','Phone sleeps outside.'],['Learn *something*.','Curious beats comfortable.'],['Halfway. *Be honest.*','Halfway to the fund.'],['Beat *the heat*.','Early miles, steady mind.'],['Spend less, *live more*.','No-spend August.'],['See the *bigger map*.','NYC, up close.'],['Stay *in the middle*.','24 hours before you react.'],['Gratitude over *grind*.','Three good things, every night.'],['Decide and *move*.','2028 is already loading.'],
+  ['Lay the *foundation*.','Pray first. Then plan.'],['Know your *numbers*.','Every dollar has a job.'],['Make Houston *yours*.','Same place, same faces.'],['Less scroll, *more life*.','Phone sleeps outside.'],['Learn *something*.','Curious beats comfortable.'],['Halfway. *Be honest.*','Halfway to the fund.'],['Beat *the heat*.','Early miles, steady mind.'],['Spend less, *live more*.','No-spend August.'],['See the *bigger map*.','Chicago, up close.'],['Stay *in the middle*.','24 hours before you react.'],['Gratitude over *grind*.','Three good things, every night.'],['Decide and *move*.','2028 is already loading.'],
 ];
 function seedBoard(key){
   const annual=key==='annual', m=annual?0:+key, th=annual?'NYC · SF · Europe. Two years, max.':(state.months[m].theme||`${MNAMES[m]}, *on purpose*.`);
