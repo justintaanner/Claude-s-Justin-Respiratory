@@ -147,8 +147,9 @@ main{max-width:1480px;margin:0 auto;padding:0 32px 120px}
 .bar:hover{filter:brightness(1.18);z-index:4}
 .bar.loc{background:#24272D;color:#B9BDC4;border:1px solid #30343B}
 .bar.proj{background:#1E2024;color:#9AA0A8;border:1px solid #33363d}
-.bar.evt{background:#1E2024;color:#AEB3BA;border:1px solid #30343B;overflow:visible;width:auto!important;max-width:150px;padding-left:5px;display:flex;align-items:center;gap:4px}
+.bar.evt{background:#1E2024;color:#AEB3BA;border:1px solid #30343B;overflow:hidden;width:auto!important;max-width:150px;padding-left:5px;display:flex;align-items:center;gap:4px}
 .bar.evt svg.ic{width:10px;height:10px}
+.bar.evt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .bar.goal{background:rgba(227,238,75,.12);color:var(--ac);border:1px solid var(--acb)}
 .bar.goal:hover{box-shadow:0 0 14px -2px var(--acg)}
 .bar.cl{border-top-left-radius:0;border-bottom-left-radius:0;border-left-style:dashed}
@@ -274,6 +275,13 @@ main{max-width:1480px;margin:0 auto;padding:0 32px 120px}
 .task.done .tx::after{width:100%}
 .task .x{opacity:0;border:0;background:none;color:var(--sub);cursor:pointer;padding:0 2px;transition:opacity .2s}
 .task:hover .x{opacity:1}
+.upc{display:flex;flex-direction:column;gap:2px;margin-top:10px;max-height:340px;overflow:auto}
+.up{display:flex;gap:10px;align-items:flex-start;text-align:left;border:0;background:none;padding:7px 6px;border-radius:8px;cursor:pointer;color:var(--tx);font-size:12.5px;line-height:1.4;transition:background .2s}
+.up:hover{background:rgba(255,255,255,.035)}
+.up .ud{flex:none;min-width:46px;color:var(--mu);font-variant-numeric:tabular-nums;font-size:11.5px;padding-top:1px}
+.up.goal .ud{color:var(--ac)}
+.up .ut b{font-weight:500;display:block}
+.up .ut small{display:block;color:var(--sub);font-size:11.5px;margin-top:2px}
 .qadd{display:flex;align-items:center;gap:8px;margin-top:6px;padding:0 6px;border-radius:8px;border:1px dashed var(--line2)}
 .qadd input{flex:1;border:0;background:none;outline:none;height:32px;font-size:12.5px}
 .qadd input::placeholder{color:var(--sub)}
@@ -633,17 +641,81 @@ function seedPillars(){
     P('Slow down','Slow down and do one meaningful thing every day.','Breathe slowly, about 6 breaths a minute for 5 minutes. Write three good things each night for a week; in one study this lifted happiness for six months. Meaning can be small: a call home, a kind act, 20 minutes on something you love.','Lehrer & Gevirtz, 2014 · Seligman et al., 2005'),
   ];
 }
+/* ---- Suggested dates for 2027: career, faith, health, social & travel (rev 3) ---- */
+const mkE=(title,cat,m1,d1,m2,d2,goal=false,notes='')=>({id:uid(),title,cat,s:idx(m1,d1),e:idx(m2,d2),goal,notes});
+const SEED_REV=3;
+function suggestedEvents(){
+  const E=mkE, one=(t,m,d,goal,notes,cat='event')=>E(t,cat,m,d,m,d,goal,notes);
+  return [
+    // January
+    one('Gym day 1',0,4,false,'Same time every Mon / Wed / Fri. The first ~66 days are the hard part; after that it gets easier.'),
+    one('Book physical + bloodwork',0,6,false,'Get a health baseline before you start training hard.'),
+    one('Q1 hiring season',0,11,true,'Many companies open new roles early in the year as budgets reset. Start the coffee-chat list now.'),
+    one('MLK Day of Service',0,18,false,'A national day of service. Volunteering is an easy way to meet people in a new city and do something that matters.'),
+    // February
+    one('Ash Wednesday · Lent begins',1,10,false,'Use Lent as a 40-day push: give up fast food or social media, add daily prayer.'),
+    one('Super Bowl watch party',1,14,false,'Host or join one: low-pressure, built-in conversation. (Usually the 2nd Sunday of Feb; confirm the date.)'),
+    one('Presidents Day: résumé deep work',1,15,true,'Many people have the day off: block 2 hours for the résumé and LinkedIn.'),
+    // March
+    one('Spring forward (DST)',2,14,false,'Clocks go forward: protect sleep this week so the gym streak survives.'),
+    one('Start an office bracket',2,15,false,'March Madness pools get coworkers from other teams talking to you. Easy internal networking.'),
+    one('Dermatologist visit',2,16,false,'Kick off the skin reset with a professional plan, especially if acne lingers.'),
+    one('Palm Sunday',2,21,false,''),
+    one('Good Friday',2,26,false,''),
+    one('Q1 review: 25 reps?',2,31,true,'Count career reps. Behind? Add one extra coffee chat a week in April.'),
+    // April
+    one('Barber: brows + goatee test',3,10,false,'Ask for a brow cleanup and a beard shape that suits your face. Try one change, live with it for a month.'),
+    one('Tax Day',3,15,false,'File or extend.'),
+    // May
+    one('National Day of Prayer',4,6,false,''),
+    one('Run a local 5K',4,8,false,'Run clubs and races are one of the easiest ways to meet people in a new city. Sign up in April.'),
+    one('Pentecost',4,16,false,''),
+    one('Memorial Day',4,31,false,''),
+    // June
+    one('Juneteenth',5,19,false,''),
+    one('Q2 review: 50 reps?',5,30,true,'Halfway. If the mid-year talk was vague, the outside search starts in July.'),
+    // July
+    one('LinkedIn: Open to Work (recruiters only)',6,1,true,'The recruiter-only setting signals you are looking without showing your current employer a banner.'),
+    one('Host a cookout',6,3,false,'Invite the club / league people plus one coworker. Hosting makes you the connector.'),
+    one('Independence Day',6,4,false,''),
+    one('Mini retreat: pray & plan H2',6,18,false,'Half a day, phone off. Review the supporting goals, pray, and plan the second half of the year.'),
+    // August
+    one('Sign up for a fall league / club',7,16,false,'Fall registrations usually open in August. Same faces every week is how friendships form.'),
+    one('2028 city shortlist check',7,28,false,'After Chicago, rank the cities so far: pay vs. rent, your field, how it felt.'),
+    // September
+    one('Labor Day',8,6,false,''),
+    one('Fall hiring wave',8,7,true,'Hiring often picks up again after Labor Day. Send applications and follow up on spring contacts.'),
+    one('Join a small group / Bible study',8,19,false,'Many churches launch new groups in September. Faith plus same-faces-weekly friendship.'),
+    one('Q3 review: 75 reps?',8,30,true,'Count reps. Interviews should be on the calendar by now.'),
+    // October
+    one('Ask 2 contacts for referrals',9,15,true,'Referrals move applications to the top of the pile. Ask specifically: role, company, a 2-line blurb they can forward.'),
+    // November
+    one('Benefits open enrollment',10,1,false,'Many employers run it in November. Check the 401(k) match, HSA and health plan before you pick.'),
+    one('Fall back (DST ends)',10,7,false,'Darker evenings: lock in gym and social plans before the season slows you down.'),
+    one('Veterans Day',10,11,false,''),
+    one('Turkey Trot + thank 3 people',10,25,false,'Thanksgiving morning race, then message 3 people who helped you this year.'),
+    one('Advent begins',10,28,false,'Four weeks of slowing down before Christmas.'),
+    // December
+    one('Holiday party: meet 3 new people',11,10,true,'Holiday parties are some of the best networking of the year. Ask follow-up questions.'),
+    one('Christmas Eve',11,24,false,''),
+    one('Year review: what mattered?',11,31,false,'Three good things from 2027, what to keep, what to drop, the 2028 goal.'),
+    // Travel placeholders on long weekends
+    E('Home for Thanksgiving','location',10,24,10,28,false,'Placeholder: drag to your real dates.'),
+    E('Home for the holidays','location',11,23,11,27,false,'Placeholder: drag to your real dates.'),
+  ];
+}
+const SUGGESTED_CIRCLES=[idx(2,31),idx(5,28),idx(8,30),idx(11,1)];
 function seedState(){
   const E=(title,cat,m1,d1,m2,d2,goal=false,notes='')=>({id:uid(),title,cat,s:idx(m1,d1),e:idx(m2,d2),goal,notes});
   const W=(title,short,days,goal=false)=>({id:uid(),title,short,days,goal,done:{}});
   return {
-    v:2,
+    v:2, rev:SEED_REV,
     goal:{name:'Next-level career move', start:0, current:0, target:100, unit:'career reps'},
     milestones:{},
     events:[
-      E('Chicago scouting','location',4,21,4,23,false,'Placeholder dates: drag to move.'),
-      E('NYC / NJ scouting','location',7,13,7,15,false,'Placeholder dates: drag to move.'),
-      E('San Diego / SF scouting','location',9,8,9,11,false,'Placeholder dates: drag to move.'),
+      E('Chicago scouting','location',4,29,4,31,false,'Memorial Day weekend: one fewer PTO day. Placeholder, drag to move.'),
+      E('NYC / NJ scouting','location',8,4,8,6,false,'Labor Day weekend: one fewer PTO day. Placeholder, drag to move.'),
+      E('San Diego / SF scouting','location',9,8,9,11,false,'Columbus / Indigenous Peoples’ Day weekend. Placeholder, drag to move.'),
       E('Career audit + résumé','project',0,11,0,24,true,'Rewrite around results, not duties.'),
       E('LinkedIn + story bank','project',1,1,1,14,true),
       E('Coffee-chat sprint (10)','project',2,1,3,11,true,'10 conversations with people one step ahead.'),
@@ -663,6 +735,7 @@ function seedState(){
       E('Coordinator checkpoint','event',11,1,11,1,true,'Moved up or out? If not, the full search starts today.'),
       E('Christmas','event',11,25,11,25),
       E('Plan 2028: city / Europe','event',11,28,11,28),
+      ...suggestedEvents(),
     ],
     weekly:[
       W('Pray & reflect','Pray',[0,1,2,3,4,5,6]),
@@ -674,7 +747,7 @@ function seedState(){
       W('Screen-time check','Screen check',[6]),
     ],
     months: SEED_MONTHS.map((x,i)=>({theme:DEFAULT_THEMES[i], strategy:x.s, actions:x.a.map(t=>({id:uid(),text:t,done:false})), reflection:{}})),
-    circles:{},
+    circles:Object.fromEntries(SUGGESTED_CIRCLES.map(i=>[i,true])),
     boards:{},
     pillars:seedPillars(),
     annualTheme:'Slow down. Mean it.',
@@ -683,8 +756,18 @@ function seedState(){
 let state = load();
 const ui = Object.assign({view:'year', month:0, ymode:'timeline', filter:'all', boardScope:'month', side:true, openWeekly:null}, loadUI());
 let circleMode=false, selItem=null;
+/** one-time merge of newer suggested dates into saved data, keeping the user's own edits */
+function mergeSuggestions(s){
+  if((s.rev||2)>=SEED_REV) return;
+  const have=new Set(s.events.map(e=>e.title.toLowerCase()));
+  for(const e of suggestedEvents()) if(!have.has(e.title.toLowerCase())) s.events.push(e);
+  const mv={'chicago scouting':[idx(4,21),idx(4,29),2],'nyc / nj scouting':[idx(7,13),idx(8,4),2]};
+  for(const e of s.events){ const k=mv[e.title.toLowerCase()]; if(k && e.s===k[0]){ e.s=k[1]; e.e=k[1]+k[2]; } }
+  s.circles=s.circles||{}; for(const i of SUGGESTED_CIRCLES) s.circles[i]=true;
+  s.rev=SEED_REV;
+}
 function load(){
-  try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s && s.goal){ for(const w of s.weekly||[]) if(!w.days) w.days=[w.wd??0]; if(!s.pillars) s.pillars=seedPillars(); return s; } }catch(e){}
+  try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s && s.goal){ for(const w of s.weekly||[]) if(!w.days) w.days=[w.wd??0]; if(!s.pillars) s.pillars=seedPillars(); mergeSuggestions(s); return s; } }catch(e){}
   return seedState();
 }
 function loadUI(){ try{ return JSON.parse(localStorage.getItem(LS_UI))||{}; }catch(e){ return {}; } }
@@ -1383,6 +1466,8 @@ function renderSide(){
     <div class="sec"><div class="micro" style="margin-bottom:10px">${MNAMES[m]} target</div>
       <div class="tgt"><div class="num">${fmtN(milestone(m))}<small>${esc(g.unit)}</small></div><button class="btn sm ghost" data-ms-edit="${m}">${ic('pen')}Edit</button></div>
       <textarea class="note" rows="4" data-strategy="${m}" placeholder="Monthly strategy…">${esc(mo.strategy)}</textarea></div>
+    <div class="sec"><div class="micro">Coming up in ${MNAMES[m]}</div>
+      <div class="upc">${upcoming(m)}</div></div>
     <div class="sec"><div class="micro">Next action</div>
       <div class="tasks">${mo.actions.map(t=>`<div class="task ${t.done?'done':''}" data-task="${t.id}"><span class="cb"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="tx">${esc(t.text)}</span><button class="x" data-taskdel="${t.id}" title="Remove">${ic('x')}</button></div>`).join('')}</div>
       <label class="qadd">${ic('plus','subtle')}<input data-taskadd="${m}" placeholder="Add a next action…"></label></div>
@@ -1390,6 +1475,12 @@ function renderSide(){
       <div class="prog thin"><i id="actBar" style="width:${st.total?st.done/st.total*100:0}%"></i></div></div>
     <button class="btn" style="width:100%;justify-content:center;height:38px" data-plan-month="${m}">${ic('spark','sparkle')}Plan ${MNAMES[m]}</button>
   </div>`;
+}
+function upcoming(m){
+  const a=MSTART[m], b=a+MDAYS[m]-1;
+  const list=state.events.filter(e=>e.s<=b&&e.e>=a&&passFilter(e.cat,e.goal)).sort((x,y)=>x.s-y.s);
+  if(!list.length) return `<div class="muted" style="font-size:12.5px;padding:8px 6px">Nothing yet. Double-click a day to add something.</div>`;
+  return list.map(e=>`<button class="up ${e.goal?'goal':''}" data-id="${e.id}"><span class="ud">${e.s===e.e?fmtD(e.s):fmtD(e.s)+'–'+(md(e.e).m===md(e.s).m?md(e.e).d:fmtD(e.e))}</span><span class="ut"><b>${esc(e.title)}</b>${e.notes?`<small>${esc(e.notes)}</small>`:''}</span></button>`).join('');
 }
 function refreshActionCounts(){ const st=monthActionStats(ui.month); const d=$('#actDone'); if(!d) return; d.textContent=st.done; $('#actTotal').textContent=st.total; $('#actBar').style.width=(st.total?st.done/st.total*100:0)+'%'; }
 const mCal=$('#mCal');
@@ -1403,6 +1494,7 @@ mCal.addEventListener('dblclick',e=>{ if(e.target.closest('[data-id],[data-wk]')
 const mSide=$('#mSide');
 mSide.addEventListener('click',e=>{
   if(e.target.closest('[data-sidetog]')){ ui.side=!ui.side; saveUI(); renderMonth(); return; }
+  const up=e.target.closest('.up[data-id]'); if(up){ openEventModal(up.dataset.id); return; }
   const del=e.target.closest('[data-taskdel]'); if(del){ e.stopPropagation(); const id=del.dataset.taskdel; const mo=state.months[ui.month]; const t=mo.actions.find(x=>x.id===id); mutate(()=>{ mo.actions=mo.actions.filter(x=>x.id!==id); }, `Removed “${esc(t.text)}”`); return; }
   const tk=e.target.closest('[data-task]');
   if(tk){ const t=state.months[ui.month].actions.find(x=>x.id===tk.dataset.task); tk.classList.toggle('done'); mutate(()=>{ t.done=!t.done; },null,{render:false}); refreshActionCounts(); }
