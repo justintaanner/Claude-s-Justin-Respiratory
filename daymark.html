@@ -610,198 +610,180 @@ const CATS = {
    3. DATA STORE  (localStorage-persisted, single source of truth)
    ===================================================================== */
 const LS_KEY='daymark.2027.v2', LS_UI='daymark.2027.ui';
-const DEFAULT_THEMES=['Lay the foundation','Find your people','Say yes more','Less scroll, more life','Sharpen the edge','Halfway honest','Go after it','See the bigger map','Interview season','Stay in the middle','Gratitude over grind','Decide and move'];
+const OLD_THEMES=['Lay the foundation','Find your people','Say yes more','Less scroll, more life','Sharpen the edge','Halfway honest','Go after it','See the bigger map','Interview season','Stay in the middle','Gratitude over grind','Decide and move'];
+const DEFAULT_THEMES=['Lay the foundation','Know your numbers','Make Houston yours','Less scroll, more life','Learn something','Halfway honest','Beat the heat','Spend less, live more','See the bigger map','Stay in the middle','Gratitude over grind','Decide and move'];
 const SEED_MONTHS = [
-  {s:'Rebuild the résumé around results, not duties. Start the gym and daily prayer at fixed times. New habits take about 66 days on average to feel automatic (Lally et al., 2010), so expect January and February to feel forced.', a:['Write 5 accomplishment bullets with numbers','Lock gym days + time: Mon / Wed / Fri','Set the cue: “after I wake up, before my phone, I pray”']},
-  {s:'Friendship is mostly hours together: roughly 50 hours to become casual friends and 90 to become friends (Hall, 2019). Pick ONE recurring group so you see the same faces every week, and be the one who invites.', a:['Join one weekly club, league or church group','Invite one coworker to lunch','Start the 30-day fast-food-free run']},
-  {s:'Coffee-chat sprint: 10 conversations with people one step ahead of you. Acquaintances and moderately weak ties lead to more job moves than close friends do (Granovetter, 1973; Rajkumar et al., 2022).', a:['List 20 people in roles you want','Send 5 short coffee-chat asks','Prepare 3 deeper questions to ask each person']},
-  {s:'Phone reset. Capping social media at about 30 minutes a day for three weeks reduced loneliness and depression in a randomized study (Hunt et al., 2018). Replace the scroll with something, don’t just remove it.', a:['Set app limits: 30 min of social media total','Move the charger out of the bedroom','Pick the replacement: 10 pages, a walk or a call']},
-  {s:'Close the skills gap for the role you want next. One certification or proof-of-work piece that shows you can do the next job, not just the current one.', a:['Find the skill most target job posts ask for','Book study blocks on the calendar','Pack for Chicago (Memorial Day weekend)']},
-  {s:'Mid-year check-in. Ask your manager directly about growth: title, scope and timeline. A vague answer is an answer, so start the outside search in July if you get one.', a:['Write your case: wins, scope, the ask','Hold the mid-year check-in','Count career reps: on pace for 50?']},
-  {s:'Application season. Lead with referrals from the spring coffee chats. Two tailored applications a week beat twenty generic ones.', a:['Shortlist 15 target companies','Ask 3 contacts for referrals','Tailor the résumé per role (30 min max)']},
-  {s:'NYC is Labor Day weekend, with the US Open. While you’re there, look at job density in your field, rent against pay, and how the city feels. It’s research for 2028 as much as a trip.', a:['Line up one person in your field to meet in NYC','Plan the lake weekend recap: who to invite next','Compare pay vs. rent for 3 cities']},
-  {s:'Practice interviews out loud. Slow your voice, pause before you answer, tell stories (situation → action → result). Ask follow-up questions: people who ask more of them are better liked (Huang et al., 2017).', a:['Write 6 situation-action-result stories','Do 2 mock interviews','Prepare questions for every interviewer']},
+  {s:'Pay yourself first. Set the move fund to pull money automatically every payday: automatic saving beats willpower because doing nothing now works in your favor (Thaler & Benartzi, 2004). Start the gym and daily prayer at fixed times. New habits take about 66 days on average to feel automatic (Lally et al., 2010), so expect January and February to feel forced.', a:['Open the move fund + set an automatic transfer every payday','Lock gym days + time: Mon / Wed / Fri','Set the cue: “after I wake up, before my phone, I pray”']},
+  {s:'Know your numbers. Track every dollar for 30 days so you know where it actually goes, and check your credit score: NYC landlords look at it closely. The fast-food-free month saves money too, so move what you would have spent into the fund.', a:['Track every dollar for 30 days','Check your credit score (free)','Start the 30-day fast-food-free run']},
+  {s:'Make Houston yours. Go places alone: the Rodeo, a free museum Thursday, a new park. People who explore more varied places day to day report feeling happier (Heller et al., 2020). Going solo is normal, and nobody is watching as closely as it feels.', a:['Go to the Rodeo (solo is completely normal)','One free museum Thursday','Pick a spring rec league or class you’d enjoy']},
+  {s:'Phone reset. Capping social media at about 30 minutes a day for three weeks reduced loneliness and depression in a randomized study (Hunt et al., 2018). Replace the scroll with something, don’t just remove it.', a:['Set app limits: 30 min of social media total','Move the charger out of the bedroom','Tax refund → straight into the move fund']},
+  {s:'Learn something just because you want to: a language (useful for Europe), cooking, photography, an online course. Pick one, book the time, and finish it.', a:['Pick one course or skill','Book 2 study blocks a week','Pack for Chicago (Memorial Day weekend)']},
+  {s:'Halfway check. Is the move fund near $5,000? Retest your fitness, look at your skin, review the supporting goals. Keep what works, change what doesn’t, drop what doesn’t matter. Hurricane season starts June 1, so build a kit now.', a:['Move fund: $5,000 by June 30?','Fitness retest','Build a hurricane kit']},
+  {s:'Houston summer: train early before the heat, stay cool indoors in the afternoon, and get out of town for a weekend. Plenty of water and an indoor backup plan keep the gym streak alive.', a:['Switch workouts to early mornings','Book the Hill Country weekend','Book the San Francisco trip']},
+  {s:'No-spend August: essentials only for one month, and every dollar you don’t spend goes to the move fund. Write the rules first (rent, groceries, gas, tithe = yes; takeout, impulse buys = no).', a:['Write your no-spend rules','Cancel 2 subscriptions you don’t use','Set a budget for the NYC trip']},
+  {s:'NYC test run on Labor Day weekend. Live like you already moved there: ride the subway at rush hour, walk neighborhoods you could live in, price a week of groceries. Compare rent against Houston.', a:['Walk 2 neighborhoods you could live in','Price a week of groceries','Compare rent: Houston vs. NYC vs. SF']},
   {s:'Steady under pressure. Name the feeling in words to take its edge off (Lieberman et al., 2007), breathe slowly at about 6 breaths a minute, and wait 24 hours before reacting to anyone’s BS.', a:['5 minutes of slow breathing daily','Use the 24-hour rule at least once','Enjoy San Francisco: Fleet Week weekend']},
-  {s:'Write three good things each night for a week. In one study, doing this lifted happiness for six months (Seligman et al., 2005). Keep the career push steady through interviews and offers.', a:['Three good things for 7 nights','Thank 3 people who helped you this year','Follow up on or negotiate offers']},
-  {s:'Checkpoint: if the coordinator role hasn’t changed, the full search starts now. That was the deal. Then plan 2028: big city, Europe, next chapter.', a:['Coordinator checkpoint (Dec 1)','Write the 2028 goal','Review the year: what actually mattered?']},
+  {s:'Write three good things each night for a week. In one study, doing this lifted happiness for six months (Seligman et al., 2005). At open enrollment, make sure you get the full 401(k) match: it’s free money.', a:['Three good things for 7 nights','Check the 401(k) match at open enrollment','Text 3 people back home who helped you this year']},
+  {s:'Decide and move. Count the fund, write the 2028 goal, and pick the city. The money you saved this year is what turns “someday” into a date.', a:['Move fund: $10,000?','Write the 2028 goal','Review the year: what actually mattered?']},
 ];
 function seedPillars(){
   const P=(title,goal,how,src,star=false)=>({id:uid(),title,goal,how,src,star});
   return [
-    P('Career','A job in NYC, SF or another big city (Europe if a door opens) by the end of 2028 at the latest, with an offer in hand or close by December 2027.','Two career reps a week: an application, a coffee chat, a referral ask or a skill session, aimed at your target cities. Favor companies with offices in NYC, SF and Europe. Most job moves come through people, especially acquaintances, so use alumni search and in-person trips to meet people there.','Granovetter, 1973 · Rajkumar et al., Science 2022',true),
-    P('Friends','Two or three real friends in this city by December.','Join one recurring group and show up every week, say yes to one plan a week, and be the one who invites. It takes about 50 hours together to become casual friends and about 90 to become friends, so protect those hours.','Hall, 2019'),
+    P('Move fund','$10,000 saved by December, so a 2028 move to NYC, SF or Europe is a choice, not a scramble.','Automatic transfer every payday, plus a 10-minute money check every Saturday. Automatic saving beats willpower. NYC landlords commonly want yearly income around 40× the monthly rent and a solid credit score, plus first month’s rent and a security deposit up front (New York caps deposits at one month’s rent).','Thaler & Benartzi, 2004',true),
+    P('Become a regular','No pressure on friends this year. Just become a regular somewhere.','Friendships usually grow out of seeing the same people again and again, not from forcing it. A weekly class, rec league, gym time slot or church service does that for you. Showing up is the whole job for now. It takes about 50 hours around someone to become casual friends, and that adds up on its own.','Hall, 2019'),
     P('Faith','Pray every day, and never miss two days in a row.','Attach it to something you already do: “after I wake up, before I touch my phone, I pray.” If-then plans like this reliably raise follow-through.','Gollwitzer & Sheeran, 2006'),
-    P('Food','Fast food down to zero, starting with a 30-day fast-food-free run in February.','Sunday meal prep, plus one go-to backup meal at home for tired nights. People who cook at home more often eat better overall.','Wolfson & Bleich, 2015'),
-    P('Gym','Three workouts a week, every week: 150 in 2027.','Same days, same time, bag packed by the door. The first two months are the hard part. Guidelines call for 150+ minutes of activity and 2+ strength days a week.','Lally et al., 2010 · WHO, 2020'),
+    P('Food','Fast food down to zero, starting with a 30-day fast-food-free run in February.','Sunday meal prep, plus one go-to backup meal at home for tired nights. People who cook at home more often eat better overall. Bonus: it’s the easiest money to move into the fund.','Wolfson & Bleich, 2015'),
+    P('Gym','Three workouts a week, every week: 150 in 2027.','Same days, same time, bag packed by the door. The first two months are the hard part. Guidelines call for 150+ minutes of activity and 2+ strength days a week. Train early in the Houston summer.','Lally et al., 2010 · WHO, 2020'),
     P('Look sharp','Clear skin, groomed brows and a beard style that fits your face by summer.','Gentle cleanser, moisturizer and SPF 30+ every morning, and a dermatologist if acne lingers. Ask a barber to shape your brows and test a goatee. Cheekbones and jawline show more as body fat drops, so the gym does double duty. Skip “mewing”-style hacks: there’s no good evidence for them.','American Academy of Dermatology'),
-    P('Conversation','One deeper conversation every week.','Ask follow-up questions: people who ask more of them are better liked. People also underestimate how much others enjoy deep talk, and how much they’re liked after a conversation. Slow your pace and let pauses sit.','Huang et al., 2017 · Kardas et al., 2022 · Boothby et al., 2018'),
+    P('Conversation','One real conversation every week: family, a coworker, anyone.','Ask follow-up questions: people who ask more of them are better liked. People also underestimate how much others enjoy deep talk, and how much they’re liked after a conversation. Slow your pace and let pauses sit.','Huang et al., 2017 · Kardas et al., 2022 · Boothby et al., 2018'),
     P('Steady mind','Stay yourself. No partner, boss, friend or parent gets to run your mood.','Name the feeling in words (“I’m irritated”), which calms the brain’s alarm response. Use a 24-hour rule before reacting. Write down your values so you notice when you start bending them for someone.','Lieberman et al., 2007'),
-    P('Phone','Social media at 30 minutes a day or less, and the phone sleeps outside the bedroom.','Capping social media at about 30 minutes a day for three weeks reduced loneliness and depression in a randomized study. Replace the scroll with 10 pages, a walk or a call.','Hunt et al., 2018'),
-    P('Big cities','NYC first, SF second, Europe if a door opens. By fall, know your city, your salary number and three people who work there.','Treat the NYC and SF trips as job-hunt trips: book three coffee chats before each one. Compare pay against rent, not pay alone. For Europe, most US citizens need an employer to sponsor a work visa, so a realistic route is joining a company with European offices and asking to transfer later. Build the move fund all year.',''),
+    P('Phone','Social media at 30 minutes a day or less, and the phone sleeps outside the bedroom.','Capping social media at about 30 minutes a day for three weeks reduced loneliness and depression in a randomized study. Replace the scroll with 10 pages, a walk or a new place.','Hunt et al., 2018'),
+    P('Big cities','NYC first, SF second, Europe someday. That’s for 2028; this year is visit, compare, save.','Use the NYC and SF trips as test runs: ride the subway at rush hour, walk neighborhoods you could live in, price a week of groceries. Rent there runs far above Houston’s, so compare it against what you make now. For Europe, US citizens usually need a work visa sponsored by an employer, so treat it as a longer-term option.',''),
     P('Slow down','Slow down and do one meaningful thing every day.','Breathe slowly, about 6 breaths a minute for 5 minutes. Write three good things each night for a week; in one study this lifted happiness for six months. Meaning can be small: a call home, a kind act, 20 minutes on something you love.','Lehrer & Gevirtz, 2014 · Seligman et al., 2005'),
   ];
 }
-/* ---- Suggested dates for 2027: career, faith, health, social & travel (rev 3) ---- */
+/* ---- Suggested dates for 2027: money, faith, health, Houston outings & travel ---- */
 const mkE=(title,cat,m1,d1,m2,d2,goal=false,notes='')=>({id:uid(),title,cat,s:idx(m1,d1),e:idx(m2,d2),goal,notes});
-const SEED_REV=5;
+const SEED_REV=6;
 function suggestedEvents(){
   const E=mkE, one=(t,m,d,goal,notes,cat='event')=>E(t,cat,m,d,m,d,goal,notes);
+  const H='Houston', CONF=' Usually around this date; confirm before you go.';
   return [
-    // January
-    one('Gym day 1',0,4,false,'Same time every Mon / Wed / Fri. The first ~66 days are the hard part; after that it gets easier.'),
-    one('Book physical + bloodwork',0,6,false,'Get a health baseline before you start training hard.'),
-    one('Q1 hiring season',0,11,true,'Many companies open new roles early in the year as budgets reset. Start the coffee-chat list now.'),
-    one('MLK Day of Service',0,18,false,'A national day of service. Volunteering is an easy way to meet people in a new city and do something that matters.'),
-    // February
+    // ---- Projects (multi-week) ----
+    E('Gym foundation (66 days)','project',0,4,2,10,false,'Habits take ~66 days on average to stick.'),
+    E('Fast-food-free 30','project',1,1,2,2,false,'Move what you would have spent into the move fund.'),
+    E('Rec league or class · spring','project',1,15,4,16,false,'Pick something you’d enjoy even if nobody talked to you: rec soccer or basketball, a climbing gym, boxing, a cooking class. Same place, same time, every week.'),
+    E('Skin + grooming reset','project',2,15,5,12,false),
+    E('Phone reset (30 days)','project',3,5,4,4,false,'Social media ≤ 30 min/day.'),
+    E('Learn a skill: one course','project',4,3,5,13,false,'A language (Spanish is everywhere in Houston and helps in Europe), cooking, photography: your pick.'),
+    E('No-spend August','project',7,1,7,31,true,'Essentials only. Every dollar you don’t spend goes to the move fund.'),
+    E('Rec league or class · fall','project',8,12,10,21,false,'Same idea as spring: a weekly thing you enjoy, solo.'),
+    // ---- Money (yellow = main goal) ----
+    one('Build a simple budget',0,3,true,'One page: income, fixed bills, the move-fund transfer, then everything else.'),
+    one('Open a “Move fund” savings account',0,2,true,'Use a high-yield savings account and set an automatic transfer every payday.'),
+    one('Check your credit score',1,6,true,'Free through most banks and card apps. NYC landlords look at it closely, so pay on time and keep card balances low all year.'),
+    one('Spring declutter: sell what you won’t move',2,20,true,'Less to move, more in the fund. List it on Facebook Marketplace or OfferUp.'),
+    one('Move fund: $2,500?',2,31,true,'Quarter one check. Behind? Raise the automatic transfer a little.'),
+    one('Tax Day: refund → move fund',3,15,true,'File or extend. If you get a refund, send it straight to the fund.'),
+    one('Cancel unused subscriptions',4,1,true,'Check your bank statement for anything you forgot about.'),
+    one('Move fund: $5,000?',5,30,true,'Halfway.'),
+    one('Move fund: $7,500?',8,30,true,'Three quarters.'),
+    one('Benefits open enrollment',10,1,true,'Many employers run it in November. Make sure you get the full 401(k) match, and check the HSA and health plan.'),
+    one('Move fund: $10,000?',11,15,true,'Enough for first month’s rent, a deposit and the move?'),
+    // ---- Faith ----
+    one('Visit a church nearby',0,24,false,'Try two or three in January and pick one by February.'),
     one('Ash Wednesday · Lent begins',1,10,false,'Use Lent as a 40-day push: give up fast food or social media, add daily prayer.'),
-    one('Super Bowl watch party',1,14,false,'Host or join one: low-pressure, built-in conversation. (Usually the 2nd Sunday of Feb; confirm the date.)'),
-    one('Presidents Day: résumé deep work',1,15,true,'Many people have the day off: block 2 hours for the résumé and LinkedIn.'),
-    // March
-    one('Spring forward (DST)',2,14,false,'Clocks go forward: protect sleep this week so the gym streak survives.'),
-    one('Start an office bracket',2,15,false,'March Madness pools get coworkers from other teams talking to you. Easy internal networking.'),
-    one('Dermatologist visit',2,16,false,'Kick off the skin reset with a professional plan, especially if acne lingers.'),
+    one('Rothko Chapel: quiet hour',2,6,false,'Free, quiet and open to everyone in the Montrose area. A good place to pray and slow down.'),
     one('Palm Sunday',2,21,false,''),
     one('Good Friday',2,26,false,''),
-    one('Q1 review: 25 reps?',2,31,true,'Count career reps. Behind? Add one extra coffee chat a week in April.'),
-    // April
-    one('Barber: brows + goatee test',3,10,false,'Ask for a brow cleanup and a beard shape that suits your face. Try one change, live with it for a month.'),
-    one('Tax Day',3,15,false,'File or extend.'),
-    // May
     one('National Day of Prayer',4,6,false,''),
-    one('Run a local 5K',4,8,false,'Run clubs and races are one of the easiest ways to meet people in a new city. Sign up in April.'),
     one('Pentecost',4,16,false,''),
-    one('Memorial Day',4,31,false,''),
-    // June
-    one('Juneteenth',5,19,false,''),
-    one('Q2 review: 50 reps?',5,30,true,'Halfway. If the mid-year talk was vague, the outside search starts in July.'),
-    // July
-    one('LinkedIn: Open to Work (recruiters only)',6,1,true,'The recruiter-only setting signals you are looking without showing your current employer a banner.'),
-    one('Host a cookout',6,3,false,'Invite the club / league people plus one coworker. Hosting makes you the connector.'),
-    one('Independence Day',6,4,false,''),
     one('Mini retreat: pray & plan H2',6,18,false,'Half a day, phone off. Review the supporting goals, pray, and plan the second half of the year.'),
-    // August
-    one('Sign up for a fall league / club',7,16,false,'Fall registrations usually open in August. Same faces every week is how friendships form.'),
-    one('2028 city shortlist check',7,28,false,'After Chicago, rank the cities so far: pay vs. rent, your field, how it felt.'),
-    // September
-    one('Labor Day',8,6,false,''),
-    one('Fall hiring wave',8,7,true,'Hiring often picks up again after Labor Day. Send applications and follow up on spring contacts.'),
-    one('Join a small group / Bible study',8,19,false,'Many churches launch new groups in September. Faith plus same-faces-weekly friendship.'),
-    one('Q3 review: 75 reps?',8,30,true,'Count reps. Interviews should be on the calendar by now.'),
-    // October
-    one('Ask 2 contacts for referrals',9,15,true,'Referrals move applications to the top of the pile. Ask specifically: role, company, a 2-line blurb they can forward.'),
-    // November
-    one('Benefits open enrollment',10,1,false,'Many employers run it in November. Check the 401(k) match, HSA and health plan before you pick.'),
-    one('Fall back (DST ends)',10,7,false,'Darker evenings: lock in gym and social plans before the season slows you down.'),
-    one('Veterans Day',10,11,false,''),
-    one('Turkey Trot + thank 3 people',10,25,false,'Thanksgiving morning race, then message 3 people who helped you this year.'),
+    one('Solo retreat weekend',1,27,false,'A quiet weekend at a retreat center or a cabin. Phone off, Bible, journal, long walks.'),
     one('Advent begins',10,28,false,'Four weeks of slowing down before Christmas.'),
-    // December
-    one('Holiday party: meet 3 new people',11,10,true,'Holiday parties are some of the best networking of the year. Ask follow-up questions.'),
     one('Christmas Eve',11,24,false,''),
-    one('Year review: what mattered?',11,31,false,'Three good things from 2027, what to keep, what to drop, the 2028 goal.'),
-    // ---- rev 5: big-city job hunt + a fuller year ----
-    one('Open a “Move fund” savings account',0,2,false,'Set an automatic transfer every payday. A move to NYC or SF means first month’s rent, a deposit and movers up front.'),
-    one('Pick 15 target companies (NYC / SF)',0,9,true,'Favor companies with offices in NYC, SF and Europe: one job there can open all three doors.'),
-    one('Visit a church nearby',0,24,false,'Try two or three in January and commit to one by February. Same faces every week.'),
-    one('Game night at your place',0,30,false,'Invite a coworker or two plus anyone from church or the gym. Hosting makes you the connector.'),
+    // ---- Health & looks ----
+    one('Gym day 1',0,4,false,'Same time every Mon / Wed / Fri. The first ~66 days are the hard part; after that it gets easier.'),
+    one('Book physical + bloodwork',0,6,false,'Get a health baseline before you start training hard.'),
     one('Fitness baseline test',1,6,false,'Log a mile time, push-ups and your main lifts. Retest in June and December to see real progress.'),
-    one('Cook a new recipe with friends',1,20,false,'Cooking together beats fast food and counts as hang-out time.'),
-    one('LinkedIn: add NYC / SF as job locations',1,22,true,'Recruiters search by location. Add your target cities to your Open to Work job preferences (recruiters only).'),
     one('Fast-food-free 30: done!',2,3,false,'30 days down. Keep the Sunday meal prep going.'),
     one('Gym foundation complete',2,10,false,'66 days. This is roughly when a habit starts to feel automatic.'),
-    one('Spring declutter',2,20,false,'Less stuff means an easier and cheaper move to a new city.'),
-    one('Research Europe work paths',2,24,true,'Look up which target companies have offices in London, Dublin, Amsterdam or Berlin, and how their internal transfers work.'),
-    one('Alumni coffee chats: NYC / SF',3,1,true,'LinkedIn alumni search: filter by school, city and company. Alumni are more likely to say yes to a 20-minute call.'),
-    one('Volunteer day',3,17,false,'Food bank, park clean-up or a church service project.'),
+    one('Spring forward (DST)',2,14,false,'Clocks go forward: protect sleep this week so the gym streak survives.'),
+    one('Dermatologist visit',2,16,false,'Kick off the skin reset with a professional plan, especially if acne lingers.'),
+    one('Barber: brows + goatee test',3,10,false,'Ask for a brow cleanup and a beard shape that suits your face. Try one change, live with it for a month.'),
     one('Phone reset done: keep what worked',3,30,false,'Keep the limits that helped and drop the ones that didn’t.'),
-    one('Move fund check',3,30,false,'On track? Raise the auto-transfer if you can.'),
-    one('Mother’s Day',4,9,false,''),
-    one('Hike + picnic with the club crew',4,22,false,'Low-cost, outdoors, and it gives you a reason to text the group.'),
-    one('Post your skill project on LinkedIn',5,5,true,'Visible proof of work helps recruiters in target cities find you.'),
-    one('Father’s Day',5,20,false,''),
-    one('Longest day: sunrise walk + journal',5,21,false,'Slow morning, phone at home. Write what’s mattered so far this year.'),
+    one('Run a local 5K',4,8,false,'Houston has a race almost every weekend. Sign up in April, run it at your own pace.'),
     one('Fitness retest',5,26,false,'Same tests as February. Compare.'),
-    one('Beach / pool day with friends',6,10,false,''),
-    one('Know your number: NYC / SF salaries',6,15,true,'Compare salary ranges for your target role with the cost of living. Know your number before interviews start.'),
-    one('Move fund check',6,30,false,'Halfway through the year: what does the fund cover so far?'),
-    one('Outdoor movie or concert in the park',7,7,false,'Most cities run free summer series. Say yes to one.'),
-    one('Book 3 NYC coffee chats',7,20,true,'Two weeks before the Labor Day trip. Ask for 20 minutes and keep it to 20 minutes.'),
-    one('9/11 Day of Service',8,11,false,'A national day of service: volunteer and remember.'),
-    one('Book 3 SF coffee chats',8,24,true,'Two weeks before Fleet Week weekend.'),
-    one('Football Sunday watch party',8,26,false,'Host or join one. Easy weekly excuse to see the same people all fall.'),
-    one('Fall hike / apple picking',9,2,false,''),
-    one('Move fund check',9,29,false,'If an offer lands, this is your moving budget.'),
-    one('Halloween party',9,30,false,'Say yes to the invite, or host one.'),
-    one('Food bank volunteer shift',10,13,false,'Before Thanksgiving, when they need the most help.'),
-    one('Friendsgiving',10,20,false,'Host it: everyone brings one dish. A good test of how far the friendships have come.'),
-    one('Black Friday: interview outfit',10,26,false,'One well-fitting suit or blazer for final rounds. Fit matters more than brand.'),
-    one('Christmas lights night',11,4,false,''),
-    one('Move fund check: ready for 2028?',11,15,false,'Enough for first month, deposit and movers?'),
-    one('Host a small holiday dinner',11,18,false,''),
-    one('Write thank-you notes',11,20,false,'To the people who took your calls this year. They’ll remember it.'),
+    one('Early workouts: beat the heat',6,6,false,'Houston summer: train before 8 a.m. or indoors, and drink more water than feels necessary.'),
+    one('Fall back (DST ends)',10,7,false,'Darker evenings: keep the gym time fixed so the season doesn’t slow you down.'),
     one('Fitness retest: year-end',11,27,false,'Compare against February and June.'),
-    // Plans, bookings & outings
-    one('Book the Chicago trip',2,1,false,'Domestic flights are usually cheapest booked 1–3 months out.'),
-    one('Opening Day: catch a game',3,3,false,'Baseball season starts in late March / early April. Bring a coworker or someone from the club: 3 hours of easy conversation.'),
-    one('Book NYC + US Open tickets',5,1,false,'Grounds passes for the early rounds go on sale ahead of the tournament.'),
-    one('Live show night',5,12,false,'A concert, comedy show or jazz bar. Go with a friend or go solo and talk to the person next to you.'),
-    one('Book the San Francisco trip',6,12,false,'About 3 months out from Fleet Week weekend.'),
-    one('Price a Europe trip',7,9,false,'Stretch idea: German Christmas markets in December, or a spring 2028 trip. Check flight prices and set an alert, no pressure.'),
-    // Trips & vacations (most on long weekends, so they cost fewer PTO days)
-    E('Winter retreat weekend','location',1,26,1,28,false,'A church or men’s retreat: faith, quiet, and a room full of people to meet. Ask your church what’s coming up.'),
-    E('Spring recharge trip','location',3,22,3,25,false,'Somewhere slow within a short flight or drive: a beach or a national park. Phone mostly off. This one is for the “slow down” goal.'),
-    E('Chicago · Memorial Day weekend','location',4,29,4,31,false,'Cubs game at Wrigley, the architecture boat tour, the Riverwalk. Walk a neighborhood you could see yourself living in: it’s 2028 research too.'),
-    E('Lake weekend with new friends','location',6,23,6,25,false,'Rent a cabin or a lake house and invite the club / league people. Shared trips turn acquaintances into friends fast.'),
-    E('NYC · US Open + Labor Day','location',8,3,8,6,false,'Job-hunt trip #1, your top city. Book three coffee chats with people in your field before you go, then enjoy the US Open (usually late Aug to mid-Sep; early-round grounds passes are cheap). Confirm dates.'),
-    E('San Francisco · Fleet Week','location',9,8,9,11,false,'Job-hunt trip #2. Book three coffee chats before you go. Fleet Week air shows and the free Hardly Strictly Bluegrass festival usually land around this long weekend; confirm dates.'),
+    // ---- Houston: solo outings ----
+    one('Houston Marathon: run the 5K or watch',0,17,false,'The marathon weekend usually includes a 5K; or stand at mile 20 and cheer.'+CONF),
+    one('Free museum Thursday',0,21,false,'The Museum of Fine Arts, Houston is free on Thursdays. Go alone and take your time.'),
+    one('Space Center Houston',1,20,false,'Rockets, mission control, the works. Weekday mornings are quietest.'),
+    E('Houston Rodeo season','event',2,2,2,21,false,'Livestock Show and Rodeo: concerts, food, the carnival. Going solo is completely normal.'+CONF),
+    one('Rodeo night',2,13,false,'Pick a concert night you actually want to see. Buy one ticket.'),
+    one('Astros game',3,3,false,'Single tickets in a good seat are often cheaper than pairs. Bring a scorecard and settle in.'),
+    one('Art Car Parade',3,17,false,'Free, weird and very Houston.'+CONF),
+    one('Buffalo Bayou kayak or bike',4,15,false,'Rent a kayak or a B-cycle and follow the bayou downtown.'),
+    one('Galveston beach day',5,5,false,'About an hour away. Go early, before the heat.'),
+    one('Juneteenth at Emancipation Park',5,19,false,'Houston and Galveston are where Juneteenth began. Emancipation Park usually holds a celebration.'),
+    one('Live show night',5,12,false,'A concert, comedy show or jazz bar. One ticket, no pressure.'),
+    one('Freedom Over Texas fireworks',6,4,false,'Houston’s July 4 festival downtown.'+CONF),
+    one('Hurricane season starts: build a kit',5,1,false,'Water, batteries, flashlight, first aid, copies of documents. Know your evacuation zone, and check that renter’s insurance covers you.'),
+    one('Houston Restaurant Weeks: one sit-down meal',7,21,false,'Usually in August. Fixed-price menus, and part of the money goes to the Houston Food Bank. Within the no-spend rules? Your call.'),
+    one('9/11 Day of Service',8,11,false,'A national day of service: volunteer and remember.'),
+    one('Hike: Brazos Bend State Park',9,16,false,'About an hour out. Trails, birds, alligators (from a distance).'),
+    one('Texas Renaissance Festival',9,23,false,'Weekends in October and November, about an hour north of Houston.'),
+    one('Food bank volunteer shift',10,13,false,'Houston Food Bank shifts are easy to sign up for alone. They need the most help before Thanksgiving.'),
+    one('Thanksgiving Day Parade + Turkey Trot',10,25,false,'Run a Turkey Trot in the morning, then catch Houston’s parade downtown.'),
+    one('Dickens on the Strand',11,4,false,'Victorian Christmas festival in Galveston.'+CONF),
+    one('Zoo Lights',11,15,false,'The Houston Zoo’s holiday lights. Weeknights are least crowded.'),
+    one('Christmas lights drive',11,18,false,'River Oaks and the Galleria area go big.'),
+    one('Houston Museum of Natural Science',6,10,false,'A cool, indoor afternoon: the dinosaur hall and the gem vault.'),
+    E('Texas sales-tax holiday','event',7,6,7,8,true,'Clothes, shoes and school supplies under the limit are tax-free. Only buy what you already needed.'+CONF),
+    one('Stargazing at George Observatory',7,28,false,'Inside Brazos Bend State Park; public telescope nights are usually on Saturdays.'+CONF),
+    one('Texans game',8,26,false,'Single seats are cheaper and you can usually get a better one.'),
+    one('Bayou City Art Festival',9,2,false,'Outdoor art festival at Memorial Park, usually in the fall.'+CONF),
+    one('Pumpkin patch + fall drive',9,30,false,'Low-key Saturday. Coffee, a drive out of the city, no plan.'),
+    // ---- Trips & vacations ----
+    E('Spring recharge trip','location',3,22,3,25,false,'Somewhere slow: New Orleans, a beach or a state park. Phone mostly off. This one is for the “slow down” goal.'),
+    E('Chicago · Memorial Day weekend','location',4,29,4,31,false,'Cubs game at Wrigley, the architecture boat tour, the Riverwalk. A big-city vacation with nothing to prove.'),
+    E('Hill Country weekend','location',6,23,6,25,false,'Fredericksburg, swimming holes, Austin for a night. About 3–4 hours’ drive.'),
+    E('NYC · US Open + Labor Day','location',8,3,8,6,false,'Big-city test run: ride the subway at rush hour, walk neighborhoods you could live in, price a week of groceries. The US Open usually runs late Aug to mid-Sep; early-round grounds passes are cheap. Confirm dates.'),
+    E('San Francisco · Fleet Week','location',9,8,9,11,false,'Big-city test run #2. Fleet Week air shows and the free Hardly Strictly Bluegrass festival usually land around this long weekend; confirm dates.'),
     E('Home for Thanksgiving','location',10,24,10,28,false,'Placeholder: drag to your real dates.'),
     E('Home for the holidays','location',11,23,11,27,false,'Placeholder: drag to your real dates.'),
+    one('Book the Chicago trip',2,1,false,'Domestic flights are usually cheapest booked 1–3 months out. Budget it so it doesn’t eat the move fund.'),
+    one('Book NYC + US Open tickets',5,1,false,'Grounds passes for the early rounds go on sale ahead of the tournament.'),
+    one('Book the San Francisco trip',6,12,false,'About 3 months out from Fleet Week weekend.'),
+    one('Price a Europe trip',7,9,false,'Just a look: Christmas markets in December, or a spring 2028 trip. Set a fare alert.'),
+    one('City compare: rent, groceries, commute',8,18,false,'Right after NYC: write down what surprised you about cost and day-to-day life.'),
+    // ---- Admin, holidays & reflection ----
+    one('MLK Day of Service',0,18,false,'A national day of service. Volunteer for a few hours.'),
+    one('Mother’s Day',4,9,false,''),
+    one('Memorial Day',4,31,false,''),
+    one('Father’s Day',5,20,false,''),
+    one('Longest day: sunrise walk + journal',5,21,false,'Slow morning, phone at home. Write what’s mattered so far this year.'),
+    one('Independence Day',6,4,false,''),
+    one('Labor Day',8,6,false,''),
+    one('Veterans Day',10,11,false,''),
+    one('Write thank-you notes',11,20,false,'To family and anyone who helped you this year.'),
+    one('Year review: what mattered?',11,31,false,'Three good things from 2027, what to keep, what to drop, the 2028 goal.'),
   ];
 }
-const SUGGESTED_CIRCLES=[idx(2,31),idx(5,28),idx(8,30),idx(11,1)];
+const SUGGESTED_CIRCLES=[idx(2,31),idx(5,30),idx(8,30),idx(11,15)];
+const OLD_SEED_TITLES=['career audit + résumé','linkedin + story bank','coffee-chat sprint (10)','skill / certification sprint','target-company applications','interview season','offers + transition','club / league · spring','club / league · fall','mid-year career check-in','coordinator checkpoint','q1 hiring season','presidents day: résumé deep work','q1 review: 25 reps?','q2 review: 50 reps?','q3 review: 75 reps?','linkedin: open to work (recruiters only)','fall hiring wave','ask 2 contacts for referrals','holiday party: meet 3 new people','pick 15 target companies (nyc / sf)','linkedin: add nyc / sf as job locations','research europe work paths','alumni coffee chats: nyc / sf','post your skill project on linkedin','know your number: nyc / sf salaries','book 3 nyc coffee chats','book 3 sf coffee chats','black friday: interview outfit','super bowl watch party','start an office bracket','host a cookout','lake weekend with new friends','sign up for a fall league / club','game night at your place','cook a new recipe with friends','hike + picnic with the club crew','beach / pool day with friends','football sunday watch party','halloween party','friendsgiving','host a small holiday dinner','winter retreat weekend','join a small group / bible study','turkey trot + thank 3 people','opening day: catch a game','move fund check','move fund check: ready for 2028?','spring declutter','tax day','2028 city shortlist check','volunteer day','outdoor movie or concert in the park','fall hike / apple picking','christmas lights night','mini retreat: pray & plan h2','open a “move fund” savings account','benefits open enrollment','run a local 5k','fast-food-free 30','gym foundation (66 days)','live show night','book the chicago trip','spring recharge trip','chicago · memorial day weekend','nyc · us open + labor day','san francisco · fleet week','mlk day of service','write thank-you notes','phone reset done: keep what worked'];
+const SEED_WEEKLY=()=>{ const W=(title,short,days,goal=false)=>({id:uid(),title,short,days,goal,done:{}}); return [
+  W('Pray & reflect','Pray',[0,1,2,3,4,5,6]),
+  W('One meaningful thing','Meaning',[0,1,2,3,4,5,6]),
+  W('Gym','Gym',[0,2,4]),
+  W('Read 20 minutes','Read',[1]),
+  W('Try one new spot in Houston','New spot',[3]),
+  W('Money check: log spending + savings','Money',[5],true),
+  W('Meal prep','Meal prep',[6]),
+  W('Screen-time check','Screen check',[6]),
+]; };
 function seedState(){
   const E=(title,cat,m1,d1,m2,d2,goal=false,notes='')=>({id:uid(),title,cat,s:idx(m1,d1),e:idx(m2,d2),goal,notes});
   const W=(title,short,days,goal=false)=>({id:uid(),title,short,days,goal,done:{}});
   return {
     v:2, rev:SEED_REV,
-    goal:{name:'Big-city career move', start:0, current:0, target:100, unit:'career reps'},
+    goal:{name:'2028 move fund', start:0, current:0, target:10000, unit:'dollars saved'},
     milestones:{},
     events:[
-      E('Career audit + résumé','project',0,11,0,24,true,'Rewrite around results, not duties.'),
-      E('LinkedIn + story bank','project',1,1,1,14,true),
-      E('Coffee-chat sprint (10)','project',2,1,3,11,true,'10 conversations with people one step ahead.'),
-      E('Skill / certification sprint','project',4,3,5,13,true),
-      E('Target-company applications','project',6,5,7,29,true,'Lead with referrals.'),
-      E('Interview season','project',8,6,9,31,true),
-      E('Offers + transition','project',10,8,11,19,true),
-      E('Gym foundation (66 days)','project',0,4,2,10,false,'Habits take ~66 days on average to stick.'),
-      E('Fast-food-free 30','project',1,1,2,2,false),
-      E('Club / league · spring','project',1,15,4,16,false,'One recurring group, same faces weekly.'),
-      E('Skin + grooming reset','project',2,15,5,12,false),
-      E('Phone reset (30 days)','project',3,5,4,4,false,'Social media ≤ 30 min/day.'),
-      E('Club / league · fall','project',8,12,10,21,false),
       E("New Year's Day",'event',0,1,0,1),
       E('Easter Sunday','event',2,28,2,28),
-      E('Mid-year career check-in','event',5,28,5,28,true,'Ask about title, scope and timeline.'),
-      E('Coordinator checkpoint','event',11,1,11,1,true,'Moved up or out? If not, the full search starts today.'),
       E('Christmas','event',11,25,11,25),
-      E('Plan 2028: city / Europe','event',11,28,11,28),
+      E('Plan 2028: pick the city','event',11,28,11,28,false,'NYC, SF or Europe: decide, then set the move date.'),
       ...suggestedEvents(),
     ],
-    weekly:[
-      W('Pray & reflect','Pray',[0,1,2,3,4,5,6]),
-      W('One meaningful thing','Meaning',[0,1,2,3,4,5,6]),
-      W('Gym','Gym',[0,2,4]),
-      W('Career rep: apply, chat or study','Career rep',[1,5],true),
-      W('Say yes to one plan','Social',[3]),
-      W('Meal prep','Meal prep',[6]),
-      W('Screen-time check','Screen check',[6]),
-    ],
+    weekly:SEED_WEEKLY(),
     months: SEED_MONTHS.map((x,i)=>({theme:DEFAULT_THEMES[i], strategy:x.s, actions:x.a.map(t=>({id:uid(),text:t,done:false})), reflection:{}})),
     circles:Object.fromEntries(SUGGESTED_CIRCLES.map(i=>[i,true])),
     boards:{},
     pillars:seedPillars(),
-    annualTheme:'Slow down. Mean it.',
+    annualTheme:'Slow down. Save up. Mean it.',
   };
 }
 let state = load();
@@ -821,7 +803,25 @@ function mergeSuggestions(s){
   const have=new Set(s.events.map(e=>e.title.toLowerCase()));
   for(const e of suggestedEvents()) if(!have.has(e.title.toLowerCase())) s.events.push(e);
   if(s.boards && s.boards.annual && (s.rev||2)<5 && !s.boards.annual.some(i=>/new york/i.test(i.text||''))){ const mx=Math.max(0,...s.boards.annual.map(i=>i.z)); s.boards.annual.push({id:uid(),type:'note',style:'accent',kick:'Two years, max',text:'Next stop: *New York*.',x:38,y:36,w:22,rot:-2,z:mx+1}); }
-  s.circles=s.circles||{}; if((s.rev||2)<3) for(const i of SUGGESTED_CIRCLES) s.circles[i]=true;
+  s.circles=s.circles||{};
+  if((s.rev||2)<6){
+    const drop=new Set(OLD_SEED_TITLES);
+    s.events=s.events.filter(e=>!drop.has(e.title.toLowerCase()));
+    const have2=new Set(s.events.map(e=>e.title.toLowerCase()));
+    for(const e of suggestedEvents()) if(!have2.has(e.title.toLowerCase())) s.events.push(e);
+    if(s.goal.unit==='career reps'){ s.goal={name:'2028 move fund', start:0, current:0, target:10000, unit:'dollars saved'}; s.milestones={}; }
+    const wdrop=new Set(['career rep: apply, chat or study','say yes to one plan']);
+    s.weekly=s.weekly.filter(w=>!wdrop.has(w.title.toLowerCase()));
+    const wh=new Set(s.weekly.map(w=>w.title.toLowerCase()));
+    for(const w of SEED_WEEKLY()) if(!wh.has(w.title.toLowerCase())) s.weekly.push(w);
+    s.months.forEach((mo,i)=>{ if(mo.theme===OLD_THEMES[i]){ mo.theme=DEFAULT_THEMES[i]; mo.strategy=SEED_MONTHS[i].s; mo.actions=SEED_MONTHS[i].a.map(t=>({id:uid(),text:t,done:false})); } });
+    const keep=new Set(['Faith','Food','Gym','Look sharp','Steady mind','Slow down']);
+    const oldP=Object.fromEntries((s.pillars||[]).map(p=>[p.title,p]));
+    s.pillars=seedPillars().map(p=>keep.has(p.title)&&oldP[p.title]?oldP[p.title]:p);
+    delete s.circles[idx(5,28)]; delete s.circles[idx(11,1)];
+    if(s.annualTheme==='Slow down. Mean it.') s.annualTheme='Slow down. Save up. Mean it.';
+  }
+  if((s.rev||2)<3||(s.rev||2)<6) for(const i of SUGGESTED_CIRCLES) s.circles[i]=true;
   s.rev=SEED_REV;
 }
 function load(){
@@ -1592,11 +1592,11 @@ const ART = {
   door:`<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#0E0F11"/><g fill="none" stroke="#F2EFE9" stroke-width=".55">${[0,1,2,3,4].map(i=>`<rect x="${10+i*7}" y="${12+i*6}" width="${80-i*14}" height="${80-i*10}" opacity="${.8-i*.13}"/>`).join('')}</g><path d="M44 72 V52 a6 6 0 0 1 12 0 V72 Z" fill="#F2EFE9" opacity=".85"/></svg>`,
 };
 const BOARD_WORDS=[
-  ['Lay the *foundation*.','Pray first. Then plan.'],['Your people are *out there*.','Same room, every week.'],['Say *yes* more.','Ask one more question.'],['Less scroll, *more life*.','Phone sleeps outside.'],['Sharpen *the edge*.','Skills you can prove.'],['Halfway. *Be honest.*','Ask for what you want.'],['Go *after it*.','Referrals over randoms.'],['See the *bigger map*.','Chicago. NYC. San Diego.'],['Slow voice. *Steady mind.*','Pause before you answer.'],['Stay *in the middle*.','24 hours before you react.'],['Gratitude over *grind*.','Three good things, every night.'],['Decide and *move*.','2028 is already loading.'],
+  ['Lay the *foundation*.','Pray first. Then plan.'],['Know your *numbers*.','Every dollar has a job.'],['Make Houston *yours*.','Go alone. Go anyway.'],['Less scroll, *more life*.','Phone sleeps outside.'],['Learn *something*.','Curious beats comfortable.'],['Halfway. *Be honest.*','Halfway to the fund.'],['Beat *the heat*.','Early miles, steady mind.'],['Spend less, *live more*.','No-spend August.'],['See the *bigger map*.','NYC, up close.'],['Stay *in the middle*.','24 hours before you react.'],['Gratitude over *grind*.','Three good things, every night.'],['Decide and *move*.','2028 is already loading.'],
 ];
 function seedBoard(key){
   const annual=key==='annual', m=annual?0:+key, th=annual?'NYC · SF · Europe. Two years, max.':(state.months[m].theme||`${MNAMES[m]}, *on purpose*.`);
-  const words=annual?['Next stop: *New York*.','Pray. Lift. Reach out.']:BOARD_WORDS[m];
+  const words=annual?['Next stop: *New York*.','Pray. Lift. Save.']:BOARD_WORDS[m];
   const arts=['summit','waves','orbit','moon','pines','door'];
   const a1=arts[(m)%6], a2=arts[(m+2)%6], a3=arts[(m+4)%6];
   const g=state.goal;
@@ -1938,11 +1938,11 @@ function openPhotoModal(){
 /* ---- Plan with AI ---- */
 function openAIModal(){
   const g=state.goal;
-  const cfg={name:g.name,current:g.current,target:g.target,unit:g.unit,hours:6,days:[1,4],focus:'coffee chats, applications, skill courses',sprint:10,tab:'auto'};
-  const SPRINTS=['Foundation sprint','Content engine','Partner push','Onboarding polish','Referral sprint','Proof & stories','Challenge sprint','Batch & rest','Relaunch sprint','Masterclass sprint','Offer sprint','Reflect & reset'];
+  const cfg={name:g.name,current:g.current,target:g.target,unit:g.unit,hours:6,days:[1,4],focus:'saving, gym, new places',sprint:10,tab:'auto'};
+  const SPRINTS=['Foundation sprint','Content engine','Partner push','Onboarding polish','Savings sprint','Proof & stories','Challenge sprint','Batch & rest','Relaunch sprint','Masterclass sprint','Offer sprint','Reflect & reset'];
   const plan=()=>{
     const ch=cfg.focus.split(',').map(s=>s.trim()).filter(Boolean);
-    const tmpl=[...ch.map(c=>/coffee|chat|network/i.test(c)?['Reach out to one new contact','Coffee chat']:/appl/i.test(c)?['Send one tailored application','Apply']:/skill|course|cert|study/i.test(c)?['Skill study session','Study']:/youtube|video/i.test(c)?['Publish a YouTube video','YouTube']:[`Make progress on ${c}`,c]),['Ask one contact for a referral','Referral ask'],['Review the week & adjust','Review']];
+    const tmpl=[...ch.map(c=>/sav|money|budget|fund/i.test(c)?['Move money to the fund','Save']:/gym|lift|run|workout/i.test(c)?['Workout','Workout']:/place|explore|houston|outing/i.test(c)?['Try one new place','Explore']:/coffee|chat|network/i.test(c)?['Reach out to one new contact','Coffee chat']:/appl/i.test(c)?['Send one tailored application','Apply']:/skill|course|cert|study/i.test(c)?['Skill study session','Study']:/youtube|video/i.test(c)?['Publish a YouTube video','YouTube']:[`Make progress on ${c}`,c]),['Review the week & adjust','Review']];
     const n=clamp(Math.round(cfg.hours/3),1,4), days=cfg.days.length?cfg.days:[1];
     const weekly=Array.from({length:Math.min(n,tmpl.length)},(_,k)=>({title:tmpl[k][0],short:tmpl[k][1],days:[days[k%days.length]]}));
     const span=cfg.target-state.goal.start;
