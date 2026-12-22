@@ -616,12 +616,12 @@ const SEED_MONTHS = [
   {s:'Friendship is mostly hours together: roughly 50 hours to become casual friends and 90 to become friends (Hall, 2019). Pick ONE recurring group so you see the same faces every week, and be the one who invites.', a:['Join one weekly club, league or church group','Invite one coworker to lunch','Start the 30-day fast-food-free run']},
   {s:'Coffee-chat sprint: 10 conversations with people one step ahead of you. Acquaintances and moderately weak ties lead to more job moves than close friends do (Granovetter, 1973; Rajkumar et al., 2022).', a:['List 20 people in roles you want','Send 5 short coffee-chat asks','Prepare 3 deeper questions to ask each person']},
   {s:'Phone reset. Capping social media at about 30 minutes a day for three weeks reduced loneliness and depression in a randomized study (Hunt et al., 2018). Replace the scroll with something, don’t just remove it.', a:['Set app limits: 30 min of social media total','Move the charger out of the bedroom','Pick the replacement: 10 pages, a walk or a call']},
-  {s:'Close the skills gap for the role you want next. One certification or proof-of-work piece that shows you can do the next job, not just the current one.', a:['Find the skill most target job posts ask for','Book study blocks on the calendar','Plan the Chicago scouting weekend']},
+  {s:'Close the skills gap for the role you want next. One certification or proof-of-work piece that shows you can do the next job, not just the current one.', a:['Find the skill most target job posts ask for','Book study blocks on the calendar','Pack for Chicago (Memorial Day weekend)']},
   {s:'Mid-year check-in. Ask your manager directly about growth: title, scope and timeline. A vague answer is an answer, so start the outside search in July if you get one.', a:['Write your case: wins, scope, the ask','Hold the mid-year check-in','Count career reps: on pace for 50?']},
   {s:'Application season. Lead with referrals from the spring coffee chats. Two tailored applications a week beat twenty generic ones.', a:['Shortlist 15 target companies','Ask 3 contacts for referrals','Tailor the résumé per role (30 min max)']},
-  {s:'Scout NYC / NJ. Look at job density in your field, rent against pay, and how the city feels. It’s research for 2028 as much as a trip.', a:['Book the NYC / NJ weekend','Meet one person in your field there','Compare pay vs. rent for 3 cities']},
+  {s:'NYC is Labor Day weekend, with the US Open. While you’re there, look at job density in your field, rent against pay, and how the city feels. It’s research for 2028 as much as a trip.', a:['Line up one person in your field to meet in NYC','Plan the lake weekend recap: who to invite next','Compare pay vs. rent for 3 cities']},
   {s:'Practice interviews out loud. Slow your voice, pause before you answer, tell stories (situation → action → result). Ask follow-up questions: people who ask more of them are better liked (Huang et al., 2017).', a:['Write 6 situation-action-result stories','Do 2 mock interviews','Prepare questions for every interviewer']},
-  {s:'Steady under pressure. Name the feeling in words to take its edge off (Lieberman et al., 2007), breathe slowly at about 6 breaths a minute, and wait 24 hours before reacting to anyone’s BS.', a:['5 minutes of slow breathing daily','Use the 24-hour rule at least once','Scout San Diego / SF']},
+  {s:'Steady under pressure. Name the feeling in words to take its edge off (Lieberman et al., 2007), breathe slowly at about 6 breaths a minute, and wait 24 hours before reacting to anyone’s BS.', a:['5 minutes of slow breathing daily','Use the 24-hour rule at least once','Enjoy San Francisco: Fleet Week weekend']},
   {s:'Write three good things each night for a week. In one study, doing this lifted happiness for six months (Seligman et al., 2005). Keep the career push steady through interviews and offers.', a:['Three good things for 7 nights','Thank 3 people who helped you this year','Follow up on or negotiate offers']},
   {s:'Checkpoint: if the coordinator role hasn’t changed, the full search starts now. That was the deal. Then plan 2028: big city, Europe, next chapter.', a:['Coordinator checkpoint (Dec 1)','Write the 2028 goal','Review the year: what actually mattered?']},
 ];
@@ -637,13 +637,13 @@ function seedPillars(){
     P('Conversation','One deeper conversation every week.','Ask follow-up questions: people who ask more of them are better liked. People also underestimate how much others enjoy deep talk, and how much they’re liked after a conversation. Slow your pace and let pauses sit.','Huang et al., 2017 · Kardas et al., 2022 · Boothby et al., 2018'),
     P('Steady mind','Stay yourself. No partner, boss, friend or parent gets to run your mood.','Name the feeling in words (“I’m irritated”), which calms the brain’s alarm response. Use a 24-hour rule before reacting. Write down your values so you notice when you start bending them for someone.','Lieberman et al., 2007'),
     P('Phone','Social media at 30 minutes a day or less, and the phone sleeps outside the bedroom.','Capping social media at about 30 minutes a day for three weeks reduced loneliness and depression in a randomized study. Replace the scroll with 10 pages, a walk or a call.','Hunt et al., 2018'),
-    P('Big cities','Scout two or three cities in 2027 to choose a 2028 move.','Long weekends in Chicago, NYC / NJ and San Diego / SF; the dates on your timeline are placeholders, so drag them. Meet one person in your field in each and compare pay against rent. Europe is the 2028 stretch.',''),
+    P('Big cities','Scout two or three cities in 2027 to choose a 2028 move.','Chicago (Memorial Day), NYC (Labor Day, US Open) and San Francisco (Fleet Week) are on your timeline; drag them to fit. Meet one person in your field in each and compare pay against rent. Europe is the 2028 stretch.',''),
     P('Slow down','Slow down and do one meaningful thing every day.','Breathe slowly, about 6 breaths a minute for 5 minutes. Write three good things each night for a week; in one study this lifted happiness for six months. Meaning can be small: a call home, a kind act, 20 minutes on something you love.','Lehrer & Gevirtz, 2014 · Seligman et al., 2005'),
   ];
 }
 /* ---- Suggested dates for 2027: career, faith, health, social & travel (rev 3) ---- */
 const mkE=(title,cat,m1,d1,m2,d2,goal=false,notes='')=>({id:uid(),title,cat,s:idx(m1,d1),e:idx(m2,d2),goal,notes});
-const SEED_REV=3;
+const SEED_REV=4;
 function suggestedEvents(){
   const E=mkE, one=(t,m,d,goal,notes,cat='event')=>E(t,cat,m,d,m,d,goal,notes);
   return [
@@ -699,7 +699,20 @@ function suggestedEvents(){
     one('Holiday party: meet 3 new people',11,10,true,'Holiday parties are some of the best networking of the year. Ask follow-up questions.'),
     one('Christmas Eve',11,24,false,''),
     one('Year review: what mattered?',11,31,false,'Three good things from 2027, what to keep, what to drop, the 2028 goal.'),
-    // Travel placeholders on long weekends
+    // Plans, bookings & outings
+    one('Book the Chicago trip',2,1,false,'Domestic flights are usually cheapest booked 1–3 months out.'),
+    one('Opening Day: catch a game',3,3,false,'Baseball season starts in late March / early April. Bring a coworker or someone from the club: 3 hours of easy conversation.'),
+    one('Book NYC + US Open tickets',5,1,false,'Grounds passes for the early rounds go on sale ahead of the tournament.'),
+    one('Live show night',5,12,false,'A concert, comedy show or jazz bar. Go with a friend or go solo and talk to the person next to you.'),
+    one('Book the San Francisco trip',6,12,false,'About 3 months out from Fleet Week weekend.'),
+    one('Price a Europe trip',7,9,false,'Stretch idea: German Christmas markets in December, or a spring 2028 trip. Check flight prices and set an alert, no pressure.'),
+    // Trips & vacations (most on long weekends, so they cost fewer PTO days)
+    E('Winter retreat weekend','location',1,26,1,28,false,'A church or men’s retreat: faith, quiet, and a room full of people to meet. Ask your church what’s coming up.'),
+    E('Spring recharge trip','location',3,22,3,25,false,'Somewhere slow within a short flight or drive: a beach or a national park. Phone mostly off. This one is for the “slow down” goal.'),
+    E('Chicago · Memorial Day weekend','location',4,29,4,31,false,'Cubs game at Wrigley, the architecture boat tour, the Riverwalk. Walk a neighborhood you could see yourself living in: it’s 2028 research too.'),
+    E('Lake weekend with new friends','location',6,23,6,25,false,'Rent a cabin or a lake house and invite the club / league people. Shared trips turn acquaintances into friends fast.'),
+    E('NYC · US Open + Labor Day','location',8,3,8,6,false,'The US Open usually runs late Aug to mid-Sep; early-round grounds passes are the cheap way in. Confirm dates. Meet one person in your field while you’re there.'),
+    E('San Francisco · Fleet Week','location',9,8,9,11,false,'Fleet Week air shows and the free Hardly Strictly Bluegrass festival usually land around this long weekend. Confirm dates. Add a San Diego day if flights work.'),
     E('Home for Thanksgiving','location',10,24,10,28,false,'Placeholder: drag to your real dates.'),
     E('Home for the holidays','location',11,23,11,27,false,'Placeholder: drag to your real dates.'),
   ];
@@ -713,9 +726,6 @@ function seedState(){
     goal:{name:'Next-level career move', start:0, current:0, target:100, unit:'career reps'},
     milestones:{},
     events:[
-      E('Chicago scouting','location',4,29,4,31,false,'Memorial Day weekend: one fewer PTO day. Placeholder, drag to move.'),
-      E('NYC / NJ scouting','location',8,4,8,6,false,'Labor Day weekend: one fewer PTO day. Placeholder, drag to move.'),
-      E('San Diego / SF scouting','location',9,8,9,11,false,'Columbus / Indigenous Peoples’ Day weekend. Placeholder, drag to move.'),
       E('Career audit + résumé','project',0,11,0,24,true,'Rewrite around results, not duties.'),
       E('LinkedIn + story bank','project',1,1,1,14,true),
       E('Coffee-chat sprint (10)','project',2,1,3,11,true,'10 conversations with people one step ahead.'),
@@ -759,11 +769,11 @@ let circleMode=false, selItem=null;
 /** one-time merge of newer suggested dates into saved data, keeping the user's own edits */
 function mergeSuggestions(s){
   if((s.rev||2)>=SEED_REV) return;
+  const old=new Set(['chicago scouting','nyc / nj scouting','san diego / sf scouting']);
+  s.events=s.events.filter(e=>!old.has(e.title.toLowerCase()));
   const have=new Set(s.events.map(e=>e.title.toLowerCase()));
   for(const e of suggestedEvents()) if(!have.has(e.title.toLowerCase())) s.events.push(e);
-  const mv={'chicago scouting':[idx(4,21),idx(4,29),2],'nyc / nj scouting':[idx(7,13),idx(8,4),2]};
-  for(const e of s.events){ const k=mv[e.title.toLowerCase()]; if(k && e.s===k[0]){ e.s=k[1]; e.e=k[1]+k[2]; } }
-  s.circles=s.circles||{}; for(const i of SUGGESTED_CIRCLES) s.circles[i]=true;
+  s.circles=s.circles||{}; if((s.rev||2)<3) for(const i of SUGGESTED_CIRCLES) s.circles[i]=true;
   s.rev=SEED_REV;
 }
 function load(){
