@@ -29,12 +29,22 @@ Check 'noise is not a gain' (-not (Compare-Metric @(100, 108, 95) @(104, 99, 110
 Save-Runs @($r); Check 'one saved run' (@(Get-Runs).Count -eq 1) @(Get-Runs).Count
 Save-Runs @(); Check 'no saved runs' (@(Get-Runs).Count -eq 0) @(Get-Runs).Count
 
+# The whole recording path, with a stand-in for PresentMon that hands over the file above.
+$fake = Join-Path $script:DataDir 'fake.cmd'
+"@copy /y `"$csv`" `"$(Join-Path $script:DataDir 'capture.csv')`" >nul" | Set-Content $fake -Encoding ASCII
+$real = ${function:Get-PresentMon}
+function Get-PresentMon { $fake }
+$r = Invoke-Capture $PID 'test' 'x' 2 0
+Check 'recording path' ($r.fps -eq 96.2 -and $r.label -eq 'x' -and $r.id -and $null -ne $r.inFront) ($r | ConvertTo-Json -Compress)
+"      $(@(Get-RunAdvice $r).Count) tips; $($r | ConvertTo-Json -Compress)"
+${function:Get-PresentMon} = $real
+
 # Record something that really draws frames.
 $html = Join-Path $script:DataDir 'spin.html'
 '<title>spin</title><canvas id=c width=600 height=400></canvas><script>let x=c.getContext("2d"),i=0;(function f(){x.fillStyle="hsl("+(i++%360)+",90%,50%)";x.fillRect(0,0,600,400);requestAnimationFrame(f)})()</script>' | Set-Content $html
 $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
 $prof = Join-Path $script:DataDir 'edge'
-$null = Start-Process $edge "--no-first-run --user-data-dir=`"$prof`" --app=`"file:///$($html.Replace('\', '/').Replace(' ', '%20'))`"" -PassThru
+$null = Start-Process $edge "--no-first-run --ignore-gpu-blocklist --use-gl=angle --use-angle=d3d11-warp --enable-unsafe-swiftshader --user-data-dir=`"$prof`" --app=`"file:///$($html.Replace('\', '/').Replace(' ', '%20'))`"" -PassThru
 Start-Sleep 6
 $exe = Get-PresentMon
 $all = Join-Path $script:DataDir 'all.csv'

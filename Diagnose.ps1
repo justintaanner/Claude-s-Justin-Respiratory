@@ -174,7 +174,7 @@ function Find-Stability {
     $n = Get-EventCount 'disk' @(7, 11, 51)
     if ($n) { New-Finding 'fix' 96 "Drive errors logged: $n in 14 days" 'Back up your files now. Then check the cable and the drive with CrystalDiskInfo.' }
     foreach ($d in Get-CimInstance Win32_PnPEntity -Filter 'ConfigManagerErrorCode<>0' | Where-Object { 22, 45 -notcontains $_.ConfigManagerErrorCode }) {
-        New-Finding 'check' 35 "Device problem: $($d.Name)" "Windows reports error code $($d.ConfigManagerErrorCode). Install its driver from your PC or motherboard maker."
+        New-Finding 'check' 35 "Device problem: $(if ($d.Name) { $d.Name } else { $d.PNPDeviceID })" "Windows reports error code $($d.ConfigManagerErrorCode). Install its driver from your PC or motherboard maker."
     }
 }
 
