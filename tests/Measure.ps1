@@ -31,7 +31,7 @@ Save-Runs @(); Check 'no saved runs' (@(Get-Runs).Count -eq 0) @(Get-Runs).Count
 
 # The whole recording path, with a stand-in for PresentMon that hands over the file above.
 $fake = Join-Path $script:DataDir 'fake.cmd'
-"@copy /y `"$csv`" `"$(Join-Path $script:DataDir 'capture.csv')`" >nul" | Set-Content $fake -Encoding ASCII
+"@ping -n 4 127.0.0.1 >nul`r`n@copy /y `"$csv`" `"$(Join-Path $script:DataDir 'capture.csv')`" >nul" | Set-Content $fake -Encoding ASCII
 $real = ${function:Get-PresentMon}
 function Get-PresentMon { $fake }
 $r = Invoke-Capture $PID 'test' 'x' 2 0

@@ -50,14 +50,14 @@ function Invoke-Capture($ProcessId, $Game, $Label, $Seconds = 60, $Delay = 15) {
     $exe = Get-PresentMon
     $csv = Join-Path $script:DataDir 'capture.csv'
     if (Test-Path $csv) { Remove-Item $csv }
-    Start-Sleep $Delay
-    try { [Console]::Beep(900, 250) } catch { }
-    $p = Start-Process $exe "--process_id $ProcessId --output_file `"$csv`" --timed $Seconds --terminate_after_timed --no_console_stats --stop_existing_session --session_name PCTuner" -WindowStyle Hidden -PassThru
-    $null = $p.Handle   # keeps the exit code readable
     # A direct counter, because asking WMI uses enough CPU to disturb the game. Its name is translated
     # on non-English Windows, where this reading is simply left out.
     $meter = try { New-Object Diagnostics.PerformanceCounter 'Processor Information', '% Processor Performance', '_Total' } catch { }
     if ($meter) { $null = $meter.NextValue() }
+    Start-Sleep $Delay
+    try { [Console]::Beep(900, 250) } catch { }
+    $p = Start-Process $exe "--process_id $ProcessId --output_file `"$csv`" --timed $Seconds --terminate_after_timed --no_console_stats --stop_existing_session --session_name PCTuner" -WindowStyle Hidden -PassThru
+    $null = $p.Handle   # keeps the exit code readable
     $before = Get-CpuTimes; $clock = [Diagnostics.Stopwatch]::StartNew(); $gpu = @(); $cpu = @(); $front = @()
     while (-not $p.HasExited) {
         if ($clock.Elapsed.TotalSeconds -gt $Seconds + 30) { $p.Kill(); throw 'PresentMon did not stop in time.' }
