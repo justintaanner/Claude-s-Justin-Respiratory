@@ -1,6 +1,6 @@
 # Wheelhouse
 
-A 2000s-style pocket music player for the browser: scroll wheel, menus and Cover Flow.
+An iPod for the browser. Settings > iPod switches between the 2001 original (one-colour screen) and the 2007 Classic in silver or black (colour screen, Cover Flow).
 It currently plays a sample library of invented artists, with music generated as it plays.
 
 ## Run it
@@ -39,3 +39,9 @@ Not built yet. It needs two pieces, swapped in at the top of `src/app.js`:
 2. A `Player` subclass that sends the output methods to Spotify and reports its position.
 
 It also needs a Spotify developer app and sign-in.
+
+## Credits
+
+`fonts/ChicagoFLF.woff2` is Robin Casady's ChicagoFLF, which its designer placed in the public domain.
+
+iPod is a trademark of Apple. This is an unofficial personal project.

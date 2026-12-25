@@ -14,13 +14,14 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 const cover = (src) => el('img', { src, alt: '', draggable: false });
 
 /* Settings, remembered in this browser */
-const FINISHES = { tomato: '#e8472f', mint: '#7fd1b5', sky: '#4f9fe8', graphite: '#3a3b3f' };
-const settings = { finish: 'tomato', clicks: true, shuffle: false, repeat: 'Off', volume: .7 };
+const MODELS = { original: 'Original 2001', classic: 'Classic Silver', 'classic-black': 'Classic Black' };
+const settings = { model: 'original', backlight: true, clicks: true, shuffle: false, repeat: 'Off', volume: .7 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('wheelhouse')) ?? {}); } catch { /* storage unavailable */ }
-if (!FINISHES[settings.finish]) settings.finish = 'tomato';
+if (!MODELS[settings.model]) settings.model = 'original';
+const isClassic = () => settings.model !== 'original';
 function applySettings() {
-  document.documentElement.dataset.finish = settings.finish;
-  document.querySelector('meta[name=theme-color]').content = FINISHES[settings.finish];
+  document.documentElement.dataset.model = settings.model;
+  document.documentElement.dataset.backlight = settings.backlight ? 'on' : 'off';
   try { localStorage.setItem('wheelhouse', JSON.stringify(settings)); } catch { /* storage unavailable */ }
 }
 const nextOf = (list, value) => list[(list.indexOf(value) + 1) % list.length];
@@ -46,22 +47,22 @@ async function shuffleAll() {
   player.play(songs, Math.floor(Math.random() * songs.length));
   return nowPlaying();
 }
-async function musicMenu() {
-  return menu('Music', [
-    { label: 'Playlists', more: true, action: async () => menu('Playlists', (await library.playlists()).map((p) => ({ label: p.name, sub: `${p.songs.length} songs`, more: true, action: () => menu(p.name, songItems(p.songs, (s) => s.artist)) }))) },
-    { label: 'Artists', more: true, action: async () => menu('Artists', (await library.artists()).map((a) => ({ label: a.name, more: true, action: () => a.albums.length > 1 ? albumsMenu(a.name, a.albums) : albumMenu(a.albums[0]) }))) },
-    { label: 'Albums', more: true, action: async () => albumsMenu('Albums', await library.albums()) },
-    { label: 'Songs', more: true, action: async () => menu('Songs', songItems(await library.songs(), (s) => s.artist)) },
-  ], { art: arts });
-}
+const playlists = { label: 'Playlists', more: true, action: async () => menu('Playlists', (await library.playlists()).map((p) => ({ label: p.name, sub: `${p.songs.length} songs`, more: true, action: () => menu(p.name, songItems(p.songs, (s) => s.artist)) }))) };
+const artists = { label: 'Artists', more: true, action: async () => menu('Artists', (await library.artists()).map((a) => ({ label: a.name, more: true, action: () => albumsMenu(a.name, a.albums) }))) };
+const albumList = { label: 'Albums', more: true, action: async () => albumsMenu('Albums', await library.albums()) };
+const songList = { label: 'Songs', more: true, action: async () => menu('Songs', songItems(await library.songs(), (s) => s.artist)) };
+const musicMenu = () => menu('Music', [{ label: 'Cover Flow', more: true, action: coverFlow }, playlists, artists, albumList, songList], { art: arts });
+const about = { label: 'About', more: true, action: async () => ({ kind: 'note', title: 'About', text: [`${(await library.songs()).length} sample songs`, 'Hold MENU for the main menu.', 'Hold a skip button to seek.'] }) };
 function settingsMenu() {
   const change = (fn) => () => { fn(); applySettings(); };
+  const onOff = (on) => on ? 'On' : 'Off';
   return menu('Settings', [
-    { label: 'Colour', value: () => settings.finish[0].toUpperCase() + settings.finish.slice(1), action: change(() => { settings.finish = nextOf(Object.keys(FINISHES), settings.finish); }) },
-    { label: 'Shuffle', value: () => player.shuffle ? 'On' : 'Off', action: change(() => player.setShuffle(settings.shuffle = !player.shuffle)) },
+    { label: 'iPod', value: () => MODELS[settings.model].replace('Original ', '').replace('Classic ', "'07 "), action: change(() => { settings.model = nextOf(Object.keys(MODELS), settings.model); }) },
+    { label: 'Shuffle', value: () => onOff(player.shuffle), action: change(() => player.setShuffle(settings.shuffle = !player.shuffle)) },
     { label: 'Repeat', value: () => player.repeat, action: change(() => player.setRepeat(settings.repeat = nextOf(['Off', 'All', 'One'], player.repeat))) },
-    { label: 'Wheel clicks', value: () => settings.clicks ? 'On' : 'Off', action: change(() => { settings.clicks = !settings.clicks; }) },
-    { label: 'About', more: true, action: () => ({ kind: 'note', title: 'About', text: ['The artists, sleeves and songs here are invented, and the music is generated as it plays.', 'Hold Menu to jump home. Hold the skip buttons to move through a song.', 'On a keyboard: arrows scroll and skip, Enter selects, Escape goes back, space plays.'] }) },
+    { label: 'Clicker', value: () => onOff(settings.clicks), action: change(() => { settings.clicks = !settings.clicks; }) },
+    { label: 'Backlight', hidden: isClassic, value: () => onOff(settings.backlight), action: change(() => { settings.backlight = !settings.backlight; }) },
+    { ...about, hidden: () => !isClassic() },
   ]);
 }
 const coverFlow = async () => {
@@ -70,13 +71,17 @@ const coverFlow = async () => {
   return { kind: 'flow', title: 'Cover Flow', items: albums, index: playing < 0 ? Math.floor(albums.length / 2) : playing };
 };
 let arts = [];
-const mainMenu = () => menu('Wheelhouse', [
-  { label: 'Cover Flow', more: true, action: coverFlow },
-  { label: 'Music', more: true, action: musicMenu },
-  { label: 'Shuffle Songs', action: shuffleAll },
+// The 2001 menu lists the library directly; by 2007 it had moved under Music.
+const mainMenu = () => menu('iPod', [
+  { ...playlists, hidden: isClassic },
+  { ...artists, hidden: isClassic },
+  { ...songList, hidden: isClassic },
+  { label: 'Music', more: true, hidden: () => !isClassic(), action: musicMenu },
   { label: 'Settings', more: true, action: settingsMenu },
+  { ...about, hidden: isClassic },
+  { label: 'Shuffle Songs', hidden: () => !isClassic(), action: shuffleAll },
   { label: 'Now Playing', more: true, hidden: () => !player.song, action: nowPlaying },
-], { art: arts, caption: 'Sample music' });
+], { art: arts });
 const visible = (screen) => screen.items.filter((i) => !i.hidden?.());
 
 /* Drawing: each screen builds a page once, then paint() updates it in place */
@@ -85,12 +90,14 @@ function build(screen) {
   screen.page = page;
   if (screen.kind === 'menu') {
     screen.list = el('ul', { className: 'list' });
-    screen.bar = el('i', { className: 'bar' });
+    screen.thumb = el('i');
+    screen.bar = el('div', { className: 'bar' }, screen.thumb);
     page.append(screen.list, screen.bar);
+    page.classList.toggle('tall', screen.items.some((i) => i.art));
     if (screen.art) {
       page.classList.add('split');
       screen.peek = cover('');
-      page.append(el('div', { className: 'peek' }, screen.peek, ...(screen.caption ? [el('small', { textContent: screen.caption })] : [])));
+      page.append(el('div', { className: 'peek' }, screen.peek));
     }
   } else if (screen.kind === 'flow') {
     screen.covers = new Map();
@@ -105,9 +112,9 @@ function build(screen) {
 
 const paint = {
   menu(s) {
-    const items = visible(s), row = rowHeight();
+    const items = visible(s), row = rowHeight(s.page);
     s.index = clamp(s.index, 0, Math.max(0, items.length - 1));
-    const height = $('stage').clientHeight, fit = Math.max(1, Math.floor(height / row));
+    const height = $('stage').getBoundingClientRect().height, fit = Math.max(1, Math.floor(height / row + .02));
     s.first = clamp(s.first, Math.max(0, s.index - fit + 1), s.index);
     s.first = Math.min(s.first, Math.max(0, items.length - fit));
     // Only the rows on screen exist, so a library of thousands scrolls the same.
@@ -115,15 +122,15 @@ const paint = {
       const text = el('span', { textContent: item.label });
       if (item.sub) text.append(el('small', { textContent: item.sub }));
       const li = el('li', { className: s.first + i === s.index ? 'on' : '' }, ...(item.art ? [cover(item.art)] : []), text);
-      const end = item.song && item.song === player.song ? '♪' : item.value ? item.value() : item.more ? '›' : '';
-      if (end) li.append(el('em', { textContent: end }));
+      if (item.value) li.append(el('em', { textContent: item.value() }));
+      else if (item.song ? item.song === player.song : item.more) li.append(el('em', { innerHTML: item.song ? ICONS.speaker : ICONS.more }));
       li.onclick = () => { s.index = s.first + i; select(); };
       return li;
     }));
     const scrolls = items.length > fit;
     s.list.classList.toggle('scrolls', scrolls);
     s.bar.hidden = !scrolls;
-    s.bar.style.cssText = `top:${s.first / items.length * 100}%;height:${fit / items.length * 100}%`;
+    s.thumb.style.cssText = `top:${s.first / items.length * 100}%;height:${fit / items.length * 100}%`;
     if (s.peek) {
       const src = s.art[s.index % s.art.length];
       if (s.peek.getAttribute('src') !== src) s.peek.src = src;
@@ -141,7 +148,7 @@ const paint = {
         s.page.append(img);
       }
       const img = s.covers.get(i);
-      img.style.transform = d ? `translateX(${side * (54 + Math.abs(d) * 22)}%) translateZ(-12cqw) rotateY(${-side * 58}deg)` : 'none';
+      img.style.transform = d ? `translateX(${side * (50 + Math.abs(d) * 24)}%) translateZ(-60px) rotateY(${-side * 62}deg)` : 'none';
       img.style.zIndex = 10 - Math.abs(d);
     }
     const album = s.items[s.index];
@@ -166,10 +173,10 @@ const paint = {
   },
   note() {},
 };
-const rowHeight = () => {
+const rowHeight = (page) => {
   const probe = el('div');
   probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--row)';
-  $('stage').append(probe);
+  page.append(probe);
   const h = probe.getBoundingClientRect().height;
   probe.remove();
   return h || 40;
@@ -178,6 +185,8 @@ let announced;
 function announce(text) { if (text && text !== announced) $('live').textContent = announced = text; }
 
 const ICONS = {
+  more: '<svg viewBox="0 0 6 10"><path d="M0 0h2l4 5-4 5H0l4-5z"/></svg>',
+  speaker: '<svg viewBox="0 0 12 10"><path d="M0 3h3l3-3v10L3 7H0zM8 2h1v6H8zM10 0h1v10h-1z"/></svg>',
   play: '<svg viewBox="0 0 12 14"><path d="M0 0l12 7-12 7z"/></svg>',
   pause: '<svg viewBox="0 0 12 14"><path d="M0 0h4v14H0zM8 0h4v14H8z"/></svg>',
   shuffle: '<svg viewBox="0 0 18 14"><path d="M0 2h5l6 8h3V7l4 4-4 4v-3h-4L4 4H0zM0 12h4l2-2.6-1.3-1.700L3 10H0zM8 5.500L10 2h4v-3l4 4-4 4V4h-3L9.3 7z"/></svg>',
@@ -297,4 +306,14 @@ applySettings();
 arts = (await library.albums()).map((a) => a.art);
 stack.push(mainMenu());
 show();
+// Snap the original's LCD pixels to whole display pixels, or its grid shimmers.
+function fitLcd() {
+  const dots = devicePixelRatio || 1, exact = $('device').offsetWidth * .655 / 160 * dots, size = Math.max(1, Math.round(exact));
+  const root = document.documentElement.style;
+  root.setProperty('--lcd', `${size / dots}px`);
+  root.setProperty('--gap', size >= 3 ? `${1 / dots}px` : '0px');
+}
+fitLcd();
+new ResizeObserver(fitLcd).observe($('device'));
 new ResizeObserver(paintTop).observe($('stage'));
+document.fonts?.ready.then(paintTop);

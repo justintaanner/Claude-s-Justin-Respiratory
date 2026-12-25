@@ -3,12 +3,13 @@ const STEP = 18; // degrees of travel per click
 // Turns drags around the ring into steps, and still presses into button taps.
 export function attachWheel(ring, { onStep, onPress, onHold }) {
   let drag = null, lastPointer = 0;
+  const select = ring.querySelector('#select');
   const centre = () => { const r = ring.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width / 2]; };
   const angle = (e) => { const [x, y] = centre(); return Math.atan2(e.clientY - y, e.clientX - x) * 180 / Math.PI; };
 
   function zone(e) {
     const [x, y, r] = centre(), dx = e.clientX - x, dy = e.clientY - y, d = Math.hypot(dx, dy) / r;
-    if (d < .38) return 'select';
+    if (d < select.offsetWidth / ring.offsetWidth * 1.08) return 'select';
     if (d > 1.05) return null;
     return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'next' : 'prev') : (dy > 0 ? 'play' : 'menu');
   }
