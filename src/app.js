@@ -2,15 +2,20 @@ import { sampleLibrary } from './library.js';
 import { SamplePlayer } from './player.js';
 import { attachWheel } from './wheel.js';
 import { tick } from './audio.js';
+import { SpotifyPlayer, spotifyLibrary, Problem, signedIn, canSignIn, signIn, signOut, finishSignIn } from './spotify.js';
 
-// Swap these two lines to use a different music source.
-const library = sampleLibrary;
-const player = new SamplePlayer();
+// Signed in to Spotify, play from there; otherwise play the samples.
+const signInProblem = await finishSignIn();
+const onSpotify = signedIn();
+const library = onSpotify ? spotifyLibrary : sampleLibrary;
+const player = onSpotify ? new SpotifyPlayer() : new SamplePlayer();
+document.documentElement.dataset.source = onSpotify ? 'spotify' : 'sample';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const songsOf = async ({ songs }) => typeof songs === 'function' ? songs() : songs; // some sources load songs on demand
 const cover = (src) => el('img', { src, alt: '', draggable: false });
 
 /* Settings, remembered in this browser */
@@ -36,28 +41,31 @@ const stack = [];
 const top = () => stack[stack.length - 1];
 let opening = false;
 
-const menu = (title, items, more = {}) => ({ kind: 'menu', title, items, index: 0, first: 0, ...more });
+const menu = (title, items, more = {}) => ({ kind: 'menu', title, items: items.length ? items : [{ label: 'Nothing here yet', action() {} }], index: 0, first: 0, ...more });
+const note = (title, ...text) => ({ kind: 'note', title, text });
 const songItems = (songs, sub) => songs.map((s, i) => ({
   label: s.title, sub: sub?.(s), song: s, action: () => { player.play(songs, i); return nowPlaying(); },
 }));
-const albumMenu = (a) => menu(a.title, songItems(a.songs));
+const albumMenu = async (a) => menu(a.title, songItems(await songsOf(a)));
 const nowPlaying = () => ({ kind: 'now', title: 'Now Playing', scrub: false, volumeUntil: 0 });
 const albumsMenu = (title, albums) => menu(title, albums.map((a) => ({ label: a.title, sub: a.artist, art: a.art, more: true, action: () => albumMenu(a) })));
 
 async function shuffleAll() {
   const songs = await library.songs();
+  if (!songs.length) return note('Shuffle Songs', 'There are no songs in your library yet.');
   settings.shuffle = true;
   applySettings();
   player.shuffle = true;
   player.play(songs, Math.floor(Math.random() * songs.length));
   return nowPlaying();
 }
-const playlists = { label: 'Playlists', more: true, action: async () => menu('Playlists', (await library.playlists()).map((p) => ({ label: p.name, sub: `${p.songs.length} songs`, more: true, action: () => menu(p.name, songItems(p.songs, (s) => s.artist)) }))) };
+const playlists = { label: 'Playlists', more: true, action: async () => menu('Playlists', (await library.playlists()).map((p) => ({ label: p.name, more: true, action: async () => menu(p.name, songItems(await songsOf(p), (s) => s.artist)) }))) };
 const artists = { label: 'Artists', more: true, action: async () => menu('Artists', (await library.artists()).map((a) => ({ label: a.name, more: true, action: () => albumsMenu(a.name, a.albums) }))) };
 const albumList = { label: 'Albums', more: true, action: async () => albumsMenu('Albums', await library.albums()) };
 const songList = { label: 'Songs', more: true, action: async () => menu('Songs', songItems(await library.songs(), (s) => s.artist)) };
 const musicMenu = () => menu('Music', [{ label: 'Cover Flow', more: true, action: coverFlow }, playlists, artists, albumList, songList], { art: arts });
-const about = { label: 'About', more: true, action: async () => ({ kind: 'note', title: 'About', text: [`${(await library.songs()).length} sample songs`, 'Hold MENU for the main menu.', 'Hold a skip button to seek.'] }) };
+const about = { label: 'About', more: true, action: () => note('About', onSpotify ? 'Music from Spotify.' : 'Playing sample songs.', 'Hold MENU for the main menu.', 'Hold a skip button to seek.') };
+const spotifySignIn = { label: 'Sign in to Spotify', more: true, hidden: () => onSpotify, action: () => canSignIn() ? signIn() : note('Spotify', 'Signing in only works on the player’s own web page, not in this preview.') };
 function settingsMenu() {
   const change = (fn) => () => { fn(); applySettings(); };
   const onOff = (on) => on ? 'On' : 'Off';
@@ -65,17 +73,22 @@ function settingsMenu() {
     { label: 'iPod', value: () => MODELS[settings.model].replace('Original ', '').replace('Classic ', "'07 "), action: change(() => { settings.model = nextOf(Object.keys(MODELS), settings.model); }) },
     { label: 'Shuffle', value: () => onOff(player.shuffle), action: change(() => player.setShuffle(settings.shuffle = !player.shuffle)) },
     { label: 'Repeat', value: () => player.repeat, action: change(() => player.setRepeat(settings.repeat = nextOf(['Off', 'All', 'One'], player.repeat))) },
+    { label: 'Play On', more: true, hidden: () => !onSpotify, action: async () => menu('Play On', (await player.devices()).map((d) => ({
+      label: d.name, value: () => d.id === player.device?.id ? 'On' : '', action: () => player.setDevice(d),
+    }))) },
     { label: 'Clicker', value: () => onOff(settings.clicks), action: change(() => { settings.clicks = !settings.clicks; }) },
     { label: 'Backlight', hidden: isClassic, value: () => onOff(settings.backlight), action: change(() => { settings.backlight = !settings.backlight; }) },
     { ...about, hidden: () => !isClassic() },
+    { label: 'Sign Out', hidden: () => !onSpotify, action: signOut },
   ]);
 }
 const coverFlow = async () => {
   const albums = await library.albums();
-  const playing = albums.findIndex((a) => a.songs.some((s) => s === player.song));
+  const playing = albums.findIndex((a) => a.title === player.song?.album);
+  if (!albums.length) return note('Cover Flow', 'Save some albums and they will show up here.');
   return { kind: 'flow', title: 'Cover Flow', items: albums, index: playing < 0 ? Math.floor(albums.length / 2) : playing };
 };
-let arts = [];
+const arts = [];
 // The 2001 menu lists the library directly; by 2007 it had moved under Music.
 const mainMenu = () => menu('iPod', [
   { ...playlists, hidden: isClassic },
@@ -86,6 +99,7 @@ const mainMenu = () => menu('iPod', [
   { ...about, hidden: isClassic },
   { label: 'Shuffle Songs', hidden: () => !isClassic(), action: shuffleAll },
   { label: 'Now Playing', more: true, hidden: () => !player.song, action: nowPlaying },
+  spotifySignIn,
 ], { art: arts });
 const visible = (screen) => screen.items.filter((i) => !i.hidden?.());
 
@@ -128,7 +142,7 @@ const paint = {
       if (item.sub) text.append(el('small', { textContent: item.sub }));
       const li = el('li', { className: s.first + i === s.index ? 'on' : '' }, ...(item.art ? [cover(item.art)] : []), text);
       if (item.value) li.append(el('em', { textContent: item.value() }));
-      else if (item.song ? item.song === player.song : item.more) li.append(el('em', { innerHTML: item.song ? ICONS.speaker : ICONS.more }));
+      else if (item.song ? item.song.id === player.song?.id : item.more) li.append(el('em', { innerHTML: item.song ? ICONS.speaker : ICONS.more }));
       li.onclick = () => { s.index = s.first + i; select(); };
       return li;
     }));
@@ -138,7 +152,8 @@ const paint = {
     s.thumb.style.cssText = `top:${s.first / items.length * 100}%;height:${fit / items.length * 100}%`;
     if (s.peek) {
       const src = s.art[s.index % s.art.length];
-      if (s.peek.getAttribute('src') !== src) s.peek.src = src;
+      s.peek.hidden = !src;
+      if (src && s.peek.getAttribute('src') !== src) s.peek.src = src;
     }
     announce(items[s.index]?.label);
   },
@@ -169,6 +184,7 @@ const paint = {
     n.artist.textContent = song.artist;
     n.album.textContent = song.album;
     n.count.textContent = `${player.at + 1} of ${player.order.length}`;
+    s.scrub ||= player.fixedVolume === true; // no volume control there, so the wheel scrubs
     const volume = performance.now() < s.volumeUntil, at = player.position();
     s.page.classList.toggle('scrub', s.scrub && !volume);
     n.left.textContent = volume ? 'Vol' : clock(at);
@@ -198,7 +214,7 @@ const ICONS = {
 };
 function paintTop() {
   const s = top();
-  $('title').textContent = s.title;
+  $('title').textContent = opening ? 'Loading…' : s.title;
   $('status').innerHTML = player.song ? (player.shuffle ? ICONS.shuffle : '') + (player.playing ? ICONS.play : ICONS.pause) : '';
   paint[s.kind](s);
 }
@@ -247,15 +263,19 @@ async function select() {
   if (opening || s.kind === 'note') return;
   click();
   if (s.kind === 'now') { s.scrub = !s.scrub; s.volumeUntil = 0; return paintTop(); }
-  if (s.kind === 'flow') return push(albumMenu(s.items[s.index]));
+  const action = s.kind === 'flow' ? () => albumMenu(s.items[s.index]) : visible(s)[s.index].action;
   opening = true;
+  const slow = setTimeout(paintTop, 150);
   try {
-    const next = await visible(s)[s.index].action();
+    const next = await action();
+    opening = false;
     if (next && top() === s) push(next); else paintTop();
   } catch (error) {
     console.error(error);
-    push({ kind: 'note', title: 'Music unavailable', text: ['That could not be loaded. Press Menu to go back, then try again.'] });
-  } finally { opening = false; }
+    opening = false;
+    if (top() === s) push(note('Music unavailable', error instanceof Problem ? error.message : 'That could not be loaded. Press MENU to go back, then try again.'));
+    else paintTop();
+  } finally { clearTimeout(slow); }
 }
 const press = {
   menu() { click(); back(); },
@@ -266,9 +286,18 @@ const press = {
     click();
     if (player.song) return player.toggle();
     const s = top();
-    if (s.kind === 'flow') { player.play(s.items[s.index].songs); return push(nowPlaying()); }
     if (s.kind === 'menu' && visible(s)[s.index].song) return select();
-    push(await shuffleAll());
+    if (opening) return;
+    opening = true;
+    try {
+      if (s.kind === 'flow') player.play(await songsOf(s.items[s.index]));
+      const next = s.kind === 'flow' ? nowPlaying() : await shuffleAll();
+      opening = false;
+      push(next);
+    } catch (error) {
+      opening = false;
+      push(note('Music unavailable', error instanceof Problem ? error.message : 'That could not be loaded. Try again.'));
+    }
   },
 };
 function hold(button) {
@@ -301,6 +330,8 @@ addEventListener('wheel', (e) => {
 }, { passive: true });
 
 player.addEventListener('change', paintTop);
+player.addEventListener('problem', (e) => { if (top()?.title !== 'Spotify') push(note('Spotify', e.detail)); });
+for (const type of ['pointerup', 'keydown']) addEventListener(type, () => player.unlock?.(), true);
 setInterval(() => { if (top()?.kind === 'now') paintTop(); }, 250);
 
 /* Start */
@@ -308,9 +339,10 @@ player.shuffle = settings.shuffle === true;
 player.repeat = settings.repeat;
 player.volume = settings.volume;
 applySettings();
-arts = (await library.albums()).map((a) => a.art);
 stack.push(mainMenu());
 show();
+if (signInProblem) push(note('Spotify', signInProblem));
+library.albums().then((albums) => { arts.push(...albums.map((a) => a.art).filter(Boolean)); paintTop(); }).catch(console.error);
 // Snap the original's LCD pixels to whole display pixels, or its grid shimmers.
 function fitLcd() {
   const dots = devicePixelRatio || 1, exact = $('device').offsetWidth * .655 / 160 * dots, size = Math.max(1, Math.round(exact));

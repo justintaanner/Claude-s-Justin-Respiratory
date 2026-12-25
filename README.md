@@ -1,7 +1,7 @@
 # Wheelhouse
 
 An iPod for the browser. Settings > iPod switches between the 2001 original (one-colour screen) and the 2007 Classic in silver or black (colour screen, Cover Flow).
-It currently plays a sample library of invented artists, with music generated as it plays.
+It plays your Spotify library once you sign in. Until then it plays invented sample songs, generated as they play.
 
 ## Run it
 
@@ -29,16 +29,18 @@ You can also tap rows and sleeves on the screen.
 - `src/wheel.js`: turns touch and mouse drags into steps and button presses
 - `src/player.js`: queue, shuffle and repeat (`Player`), plus sample playback (`SamplePlayer`)
 - `src/library.js`: sample albums and sleeves
+- `src/spotify.js`: Spotify sign-in, library and playback
 - `src/audio.js`: shared audio output and the click sound
 
-## Adding Spotify
+## Spotify
 
-Not built yet. It needs two pieces, swapped in at the top of `src/app.js`:
+`src/spotify.js` holds sign-in, library and playback. To use it:
 
-1. A library with the same async methods as `sampleLibrary` (the shapes are documented in `src/library.js`).
-2. A `Player` subclass that sends the output methods to Spotify and reports its position.
+1. In the Spotify developer dashboard, add the page's exact address (ending in `/`) as a Redirect URI, and tick Web API and Web Playback SDK.
+2. Open the page there and choose Sign in to Spotify. Premium is required, and the dashboard's app limits who can sign in.
 
-It also needs a Spotify developer app and sign-in.
+Music plays in the page by default. Settings > Play On sends it to another Spotify device instead.
+It loads up to 500 saved albums and 1,000 liked songs. Spotify only shares the songs in playlists you own or collaborate on.
 
 ## Credits
 
