@@ -1,5 +1,5 @@
 param([string]$Screenshot)   # -Screenshot folder: draw each page to a PNG and exit (used by the tests)
-. (Join-Path $PSScriptRoot 'Engine.ps1')
+foreach ($f in 'Engine', 'Diagnose', 'Bench') { . (Join-Path $PSScriptRoot "$f.ps1") }
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 
 [xml]$xaml = @'
@@ -57,7 +57,7 @@ function Invoke-Safely([scriptblock]$Work) {
     try { & $Work } catch { Say "That didn't work: $($_.Exception.Message)" } finally { $window.Cursor = $null }
 }
 
-function Add-Row($Title, $Text, $Extra, $ButtonText, $Tag, $OnClick, $Color) {
+function Add-Row($Title, $Text, $Extra, $ButtonText, $Tag, $OnClick, $Color, $ExtraColor = '#7FC8A0') {
     $border = New-Object Windows.Controls.Border -Property @{ Background = '#1D2126'; CornerRadius = '6'; Padding = '16,12'; Margin = '0,0,0,8' }
     $dock = New-Object Windows.Controls.DockPanel
     if ($ButtonText) {
@@ -70,7 +70,7 @@ function Add-Row($Title, $Text, $Extra, $ButtonText, $Tag, $OnClick, $Color) {
     $stack = New-Object Windows.Controls.StackPanel
     $null = $stack.Children.Add((New-Object Windows.Controls.TextBlock -Property @{ Text = $Title; FontWeight = 'SemiBold'; TextWrapping = 'Wrap' }))
     if ($Text) { $null = $stack.Children.Add((New-Object Windows.Controls.TextBlock -Property @{ Text = $Text; TextWrapping = 'Wrap'; Foreground = '#C3C9D0'; Margin = '0,3,0,0' })) }
-    if ($Extra) { $null = $stack.Children.Add((New-Object Windows.Controls.TextBlock -Property @{ Text = $Extra; TextWrapping = 'Wrap'; Foreground = '#7FC8A0'; FontSize = 12; Margin = '0,5,0,0' })) }
+    if ($Extra) { $null = $stack.Children.Add((New-Object Windows.Controls.TextBlock -Property @{ Text = $Extra; TextWrapping = 'Wrap'; Foreground = $ExtraColor; FontSize = 12; Margin = '0,5,0,0' })) }
     $null = $dock.Children.Add($stack)
     $border.Child = $dock
     $null = $ui.Page.Children.Add($border)
@@ -90,6 +90,133 @@ $onClean = {
     if ($c.ask -and [Windows.MessageBox]::Show($c.ask, 'PC Tuner', 'YesNo') -ne 'Yes') { return }
     Invoke-Safely { $r = & $c.work; if ($c.ask) { Say "$($c.title): freed $([math]::Round($r / 1MB)) MB." } }
 }
+# Runs slow work on another thread so the window stays responsive. One job at a time.
+$script:job = $null
+$poll = New-Object Windows.Threading.DispatcherTimer -Property @{ Interval = [TimeSpan]::FromMilliseconds(300) }
+$poll.Add_Tick({
+    if (-not $script:job.handle.IsCompleted) { return }
+    $poll.Stop(); $j = $script:job; $script:job = $null
+    try { $out = @($j.ps.EndInvoke($j.handle)); & $j.done $out } catch {
+        $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }
+        Say "That didn't work: $($e.Message)"; Show-Page
+    } finally { $j.ps.Dispose() }
+})
+function Start-Work([string]$Script, [hashtable]$With, [scriptblock]$Done) {
+    if ($script:job) { Say 'Still busy with the last job.'; return }
+    $ps = [powershell]::Create()
+    $null = $ps.AddScript({
+        param($Root, $Script, $With)
+        foreach ($f in 'Engine', 'Diagnose', 'Bench') { . (Join-Path $Root "$f.ps1") }
+        & ([scriptblock]::Create($Script)) @With
+    }).AddArgument($PSScriptRoot).AddArgument($Script).AddArgument($With)
+    $script:job = @{ ps = $ps; handle = $ps.BeginInvoke(); done = $Done }
+    $poll.Start()
+}
+
+$levels = @{ fix = 'Fix this', '#F2A65A'; check = 'Worth doing or checking', '#8FB8F0'; good = 'Good', '#7FC8A0'; error = 'Check failed', '#F2A65A' }
+function Add-Findings($List) {
+    foreach ($l in 'fix', 'check', 'good', 'error') {
+        foreach ($f in $List | Where-Object level -eq $l | Sort-Object impact -Descending) {
+            Add-Row $f.title $f.text $levels[$l][0] $f.actionText $f $onFinding '#1F7A4D' $levels[$l][1]
+        }
+    }
+}
+$onFinding = {
+    param($s) $f = $s.Tag
+    Invoke-Safely {
+        if ($f.action -eq 'uri') { Start-Process $f.data; return }
+        $d = $f.data
+        if ([PCT.Native]::SetHz($d.Name, $d.MaxHz, $false)) { throw 'Windows refused that refresh rate.' }
+        # This prompt closes by itself, so a blank screen fixes itself.
+        if ((New-Object -ComObject WScript.Shell).Popup("Keep $($d.MaxHz) Hz? It goes back in 15 seconds.", 15, 'PC Tuner', 4 + 32 + 4096) -eq 6) {
+            if ([PCT.Native]::SetHz($d.Name, $d.MaxHz, $true)) { throw 'It works now but could not be saved. Set it in Windows display settings.' }
+            $script:findings = @($script:findings | Where-Object { $_ -ne $f }); Say "Now at $($d.MaxHz) Hz. Set the new limit in your games too."
+        } else { $null = [PCT.Native]::SetHz($d.Name, $d.Hz, $false); Say "Back to $($d.Hz) Hz." }
+        Show-Page
+    }
+}
+
+$script:findings = $null
+$onScan = { Say 'Scanning. This takes about 15 seconds.'; Start-Work 'Get-Findings' @{} { param($r) $script:findings = $r; Say "$(@($r | Where-Object level -eq 'fix').Count) thing(s) to fix."; Show-Page }; Show-Page }
+function Show-Fixes {
+    $running = [bool]$script:job
+    Add-Row 'Find real problems' 'Checks speeds, throttling, crash logs, drives, drivers and your network. It only reads, and changes nothing by itself. Close your games first.' '' $(if ($running) { 'Working...' } elseif ($script:findings) { 'Scan again' } else { 'Scan my PC' }) $null $(if (-not $running) { $onScan }) '#1F7A4D'
+    if ($script:findings) { Add-Findings $script:findings }
+}
+
+$script:bench = @{ game = $null; label = 'Before'; a = $null; b = $null; last = $null; result = $null }
+function Add-Field($Panel, $Name, $Control) {
+    $null = $Panel.Children.Add((New-Object Windows.Controls.TextBlock -Property @{ Text = $Name; Foreground = '#C3C9D0'; Margin = '0,8,0,3' }))
+    [Windows.Automation.AutomationProperties]::SetName($Control, $Name)
+    $null = $Panel.Children.Add($Control)
+}
+function New-Choice($Items, $Selected, $OnPick) {
+    $c = New-Object Windows.Controls.ComboBox -Property @{ Foreground = '#15181C'; Padding = '6,5'; MaxWidth = 420; HorizontalAlignment = 'Stretch' }
+    foreach ($i in $Items) { $null = $c.Items.Add($i) }
+    if ($Selected) { $c.SelectedItem = $Selected }
+    $c.Add_SelectionChanged($OnPick)
+    $c
+}
+function Add-Card($Title) {
+    $border = New-Object Windows.Controls.Border -Property @{ Background = '#1D2126'; CornerRadius = '6'; Padding = '16,12'; Margin = '0,0,0,8' }
+    $panel = New-Object Windows.Controls.StackPanel
+    $null = $panel.Children.Add((New-Object Windows.Controls.TextBlock -Property @{ Text = $Title; FontWeight = 'SemiBold' }))
+    $border.Child = $panel; $null = $ui.Page.Children.Add($border)
+    $panel
+}
+$onRecord = {
+    Invoke-Safely {
+        $g = $script:bench.game; $label = $script:bench.label.Trim()
+        if (-not $g -or -not $label) { Say 'Pick your running game and give the test a name first.'; return }
+        $p = Get-Process -Id $g.Substring($g.LastIndexOf('#') + 1) -ErrorAction SilentlyContinue
+        if (-not $p) { Say 'That game is no longer running.'; Show-Page; return }
+        Say 'Switch to the game now. Recording starts at the first beep in 15 seconds, and ends at the second beep a minute later. Play the same stretch each time.'
+        Start-Work 'param($ProcessId, $Game, $Label) Invoke-Capture $ProcessId $Game $Label' @{ ProcessId = $p.Id; Game = $p.ProcessName; Label = $label } {
+            param($r)
+            Save-Runs (@(Get-Runs) + $r[-1]); $script:bench.last = $r[-1]; $script:bench.result = $null
+            Say "Recorded: $($r[-1].fps) FPS."; Show-Page
+        }
+        Show-Page
+    }
+}
+$onCompare = {
+    Invoke-Safely {
+        if (-not $script:bench.a -or -not $script:bench.b -or $script:bench.a -eq $script:bench.b) { Say 'Pick two different tests to compare.'; return }
+        $runs = @(Get-Runs)
+        $script:bench.result = @(Compare-Runs @($runs | Where-Object { "$($_.game) - $($_.label)" -eq $script:bench.a }) @($runs | Where-Object { "$($_.game) - $($_.label)" -eq $script:bench.b }))
+        Show-Page
+    }
+}
+$onDeleteRun = { param($s) $r = $s.Tag; Invoke-Safely { Save-Runs @(Get-Runs | Where-Object id -ne $r.id); $script:bench.result = $null; Show-Page } }
+function Show-Bench {
+    $b = $script:bench; $running = [bool]$script:job
+    $card = Add-Card 'Record a test'
+    $games = @(Get-Process | Where-Object { $_.MainWindowTitle -and $_.Id -ne $PID } | Sort-Object ProcessName | ForEach-Object { "$($_.ProcessName) #$($_.Id)" })
+    if ($games -notcontains $b.game) { $b.game = $null }
+    Add-Field $card 'Game (start it first, then come back here)' (New-Choice $games $b.game { param($s) $script:bench.game = $s.SelectedItem })
+    $box = New-Object Windows.Controls.TextBox -Property @{ Text = $b.label; Background = '#20252B'; Foreground = '#E8EAED'; CaretBrush = '#E8EAED'; BorderBrush = '#4A525B'; Padding = '6,5'; MaxWidth = 420 }
+    $box.Add_TextChanged({ param($s) $script:bench.label = $s.Text })
+    Add-Field $card 'What you are testing, such as Before or EXPO on' $box
+    $go = New-Object Windows.Controls.Button -Property @{ Content = $(if ($running) { 'Working...' } else { 'Record 60 seconds' }); Background = '#1F7A4D'; HorizontalAlignment = 'Left'; Margin = '0,12,0,0'; IsEnabled = -not $running }
+    $go.Add_Click($onRecord); $null = $card.Children.Add($go)
+    if ($b.last) {
+        $r = $b.last
+        Add-Row "$($r.game) - $($r.label): $($r.fps) FPS" "1% low $($r.low1), 0.1% low $($r.low01), $($r.stutters) stutters a minute$(if ($r.latency) { ", $($r.latency) ms display delay" })$(if ($r.click) { ", $($r.click) ms from click to screen" })"
+        Add-Findings @(Get-RunAdvice $r)
+    }
+    $runs = @(Get-Runs)
+    $names = @($runs | ForEach-Object { "$($_.game) - $($_.label)" } | Select-Object -Unique)
+    if ($names.Count -ge 2) {
+        $card = Add-Card 'Did it really help?'
+        Add-Field $card 'Before' (New-Choice $names $b.a { param($s) $script:bench.a = $s.SelectedItem })
+        Add-Field $card 'After' (New-Choice $names $b.b { param($s) $script:bench.b = $s.SelectedItem })
+        $go = New-Object Windows.Controls.Button -Property @{ Content = 'Compare'; Background = '#1F7A4D'; HorizontalAlignment = 'Left'; Margin = '0,12,0,0' }
+        $go.Add_Click($onCompare); $null = $card.Children.Add($go)
+        if ($b.result) { Add-Findings $b.result }
+    } else { Add-Row 'How to test a change' "Record 3 runs named Before. Make one change and restart if it needs it. Record 3 runs named after the change. Then compare them here. PC Tuner tells you if the difference is real or just normal variation. The first recording downloads Intel's free PresentMon tool." }
+    foreach ($r in $runs | Select-Object -Last 20 | Sort-Object date -Descending) { Add-Row "$($r.game) - $($r.label)" "$($r.date): $($r.fps) FPS, 1% low $($r.low1), $($r.stutters) stutters a minute" '' 'Delete' $r $onDeleteRun }
+}
+
 $cleanup = @(
     [pscustomobject]@{ title = 'Junk files'; text = 'Deletes temporary files and crash dumps older than 2 days, and the Windows update sharing cache.'; button = 'Clean'
         ask = "Permanently delete old temporary files and crash dumps? This can't be undone."; work = { Clear-Junk } }
@@ -124,8 +251,8 @@ function Show-Page {
         if ($found) { Add-Tweaks $found } else { Add-Row 'No matches' 'Try a shorter word, such as mouse, power or ads.' }
     } elseif ($page -eq 'Cleanup') {
         foreach ($c in $cleanup) { Add-Row $c.title $c.text '' $c.button $c $onClean }
-    } elseif ($page -eq 'PC Check') {
-        foreach ($r in Get-PCCheck) { Add-Row $r.name $r.value $r.note }
+    } elseif ($page -eq 'Fix my PC') { Show-Fixes
+    } elseif ($page -eq 'Benchmark') { Show-Bench
     } elseif ($page -eq 'Apps') {
         $apps = @(Get-OptionalApps)
         if (-not $apps) { Add-Row 'Nothing to remove' 'None of the optional apps on the list are installed.' }
@@ -165,11 +292,23 @@ $ui.UndoAll.Add_Click({ Invoke-Safely {
 } })
 $ui.Restore.Add_Click({ Invoke-Safely { New-RestorePoint; Say 'Restore point created.' } })
 
-foreach ($c in @($tweaks | ForEach-Object category | Select-Object -Unique) + 'Apps', 'Cleanup', 'PC Check') { $null = $ui.Nav.Items.Add($c) }
+foreach ($c in @('Fix my PC', 'Benchmark') + @($tweaks | ForEach-Object category | Select-Object -Unique) + 'Apps', 'Cleanup') { $null = $ui.Nav.Items.Add($c) }
 
 if ($Screenshot) {
     $null = New-Item -ItemType Directory -Force $Screenshot
+    $script:DataDir = Join-Path $env:TEMP 'pctuner-shots'
+    $n = 0
+    Save-Runs @(foreach ($f in 100, 101, 99, 120, 121, 119) { $n++; [pscustomobject]@{ id = "$n"; date = "2026-01-01 10:0$n"; game = 'demo'; label = $(if ($f -lt 110) { 'Before' } else { 'EXPO on' }); fps = $f; low1 = $f - 30; low01 = $f - 50; stutters = 4; latency = 20; click = $null; gpuBusy = 70; cpuBusy = 95; mode = ''; hz = 144; inFront = 100; vram = 50; gpuHot = $false; cpuSpeed = 110; gpuTemp = 60; others = '' } })
+    $script:bench.last = @(Get-Runs)[-1]; $script:bench.a = 'demo - Before'; $script:bench.b = 'demo - EXPO on'
     $window.Show()
+    # Press the real Scan button and wait for the background job.
+    $ui.Nav.SelectedItem = 'Fix my PC'
+    $ui.Page.Children[0].Child.Children[0].RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while ($script:job -and $clock.Elapsed.TotalSeconds -lt 90) { $window.Dispatcher.Invoke([Action] {}, 'ApplicationIdle'); Start-Sleep -Milliseconds 50 }
+    if (-not $script:findings) { throw "Scan failed: $($ui.Status.Text)" }
+    $ui.Nav.SelectedItem = 'Benchmark'; & $onCompare
+    if (@($script:bench.result | Where-Object title -eq 'Average FPS: better').Count -ne 1) { throw 'Compare failed' }
     foreach ($p in @($ui.Nav.Items)) {
         $ui.Nav.SelectedItem = $p
         $window.UpdateLayout()

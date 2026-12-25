@@ -11,6 +11,14 @@ jobs:
       - name: Apply and undo every tweak
         shell: powershell
         run: .\tests\Test.ps1
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Diagnose and benchmark
+        shell: powershell
+        run: .\tests\Measure.ps1
   window:
     runs-on: windows-latest
     timeout-minutes: 10

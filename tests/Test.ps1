@@ -79,5 +79,4 @@ $broken = [pscustomobject]@{ id = 'broken'; values = @([pscustomobject]@{ path =
 $threw = $false; try { Enable-Tweak $broken } catch { $threw = $true }
 if ($threw -and (Read-Reg $p 'a').value -eq 7 -and -not (Get-Backup).ContainsKey('broken')) { 'ok    rollback' } else { $bad++; 'FAIL  rollback' }
 
-Get-PCCheck | Format-Table -Wrap | Out-String
 if ($bad) { throw "$bad test(s) failed" }

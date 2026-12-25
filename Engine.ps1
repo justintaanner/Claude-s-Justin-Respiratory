@@ -318,35 +318,6 @@ function Clear-ShaderCache {
     $freed
 }
 
-function Get-PCCheck {
-    $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
-    $os = Get-CimInstance Win32_OperatingSystem
-    $ram = @(Get-CimInstance Win32_PhysicalMemory)
-    $rows = @(
-        [pscustomobject]@{ name = 'Windows'; value = "$($os.Caption) (build $($os.BuildNumber))"; note = '' }
-        [pscustomobject]@{ name = 'Processor'; value = "$($cpu.Name)".Trim(); note = '' }
-    )
-    foreach ($g in Get-CimInstance Win32_VideoController) {
-        $hz = [int]$g.CurrentRefreshRate
-        $note = if ($hz -gt 0 -and $hz -le 60) { 'Running at 60 Hz or less. If your monitor is faster, raise it in Settings > Display > Advanced display.' } else { '' }
-        $value = if ($hz) { "$($g.Name), $hz Hz" } else { $g.Name }
-        $rows += [pscustomobject]@{ name = 'Graphics'; value = $value; note = $note }
-    }
-    if ($ram) {
-        $gb = [math]::Round(($ram | Measure-Object Capacity -Sum).Sum / 1GB)
-        $now = [int]($ram | Measure-Object ConfiguredClockSpeed -Minimum).Minimum
-        $rated = [int]($ram | Measure-Object Speed -Minimum).Minimum
-        $note = if ($now -and $rated -gt $now) { "Rated for $rated MT/s but running at $now. Turn on XMP or EXPO in your BIOS." }
-                else { 'Compare this with the speed on the box. If it is lower, turn on XMP or EXPO in your BIOS.' }
-        $rows += [pscustomobject]@{ name = 'Memory'; value = "$gb GB, $($ram.Count) stick(s), $now MT/s"; note = $note }
-    }
-    $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'"
-    $free = [math]::Round(100 * $disk.FreeSpace / $disk.Size)
-    $note = if ($free -lt 15) { 'Low space can slow Windows down. Aim for at least 15% free.' } else { '' }
-    $rows += [pscustomobject]@{ name = 'System drive'; value = "$free% free"; note = $note }
-    $rows
-}
-
 $script:OptionalApps = [ordered]@{
     'Clipchamp.Clipchamp' = 'Clipchamp'; 'Microsoft.BingNews' = 'News'; 'Microsoft.BingWeather' = 'Weather'
     'Microsoft.MicrosoftSolitaireCollection' = 'Solitaire'; 'Microsoft.GetHelp' = 'Get Help'
