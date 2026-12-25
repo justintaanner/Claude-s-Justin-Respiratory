@@ -72,9 +72,9 @@ function Invoke-Capture($ProcessId, $Game, $Label, $Seconds = 60, $Delay = 15) {
     $r | Add-Member -NotePropertyMembers ([ordered]@{
         id = [guid]::NewGuid().ToString(); date = (Get-Date).ToString('yyyy-MM-dd HH:mm'); game = $Game; label = $Label
         hz = ([PCT.Native]::Screens() | Measure-Object Hz -Maximum).Maximum
-        inFront = [math]::Round(100 * (Get-Average $front)); cpuSpeed = if ($cpu) { [math]::Round((Get-Average $cpu)) }
-        gpuTemp = if ($gpu) { ($gpu | ForEach-Object { [int]$_.'temperature.gpu' } | Measure-Object -Maximum).Maximum }
-        vram = if ($gpu) { [math]::Round(100 * ($gpu | ForEach-Object { [double]$_.'memory.used' / [double]$_.'memory.total' } | Measure-Object -Maximum).Maximum) }
+        inFront = [math]::Round(100 * (Get-Average $front)); cpuSpeed = $(if ($cpu) { [math]::Round((Get-Average $cpu)) })
+        gpuTemp = $(if ($gpu) { ($gpu | ForEach-Object { [int]$_.'temperature.gpu' } | Measure-Object -Maximum).Maximum })
+        vram = $(if ($gpu) { [math]::Round(100 * ($gpu | ForEach-Object { [double]$_.'memory.used' / [double]$_.'memory.total' } | Measure-Object -Maximum).Maximum) })
         gpuHot = [bool]($gpu | Where-Object { $_.'clocks_throttle_reasons.hw_thermal_slowdown' -eq 'Active' -or $_.'clocks_throttle_reasons.sw_thermal_slowdown' -eq 'Active' })
         others = $top -join ', '
     })
