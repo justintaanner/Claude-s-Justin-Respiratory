@@ -23,7 +23,11 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
  <Grid>
   <Grid.ColumnDefinitions><ColumnDefinition Width="180"/><ColumnDefinition/></Grid.ColumnDefinitions>
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <TextBlock Text="PC Tuner" FontSize="20" FontWeight="SemiBold" Margin="20,18,0,14"/>
+  <StackPanel Margin="20,16,0,12">
+   <TextBlock Text="PC Tuner" FontSize="20" FontWeight="SemiBold"/>
+   <TextBlock Text="Search" FontSize="12" Foreground="#A9B1BA" Margin="0,10,0,3"/>
+   <TextBox x:Name="Search" Background="#20252B" Foreground="#E8EAED" CaretBrush="#E8EAED" BorderBrush="#4A525B" Padding="6,5" AutomationProperties.Name="Search tweaks"/>
+  </StackPanel>
   <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,20,10">
    <Button x:Name="Restore" Content="Create restore point"/>
    <Button x:Name="UndoAll" Content="Undo all" Margin="8,0"/>
@@ -43,7 +47,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 </Window>
 '@
 $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
-$ui = @{}; foreach ($n in 'Restore', 'UndoAll', 'ApplyAll', 'Nav', 'Page', 'Status') { $ui[$n] = $window.FindName($n) }
+$ui = @{}; foreach ($n in 'Restore', 'UndoAll', 'ApplyAll', 'Nav', 'Page', 'Status', 'Search') { $ui[$n] = $window.FindName($n) }
 $tweaks = @(Get-Tweaks)
 
 function Say($Text) { $ui.Status.Text = $Text }
@@ -81,24 +85,53 @@ $onRemove = {
     }
 }
 
+$onClean = {
+    param($s) $c = $s.Tag
+    if ($c.ask -and [Windows.MessageBox]::Show($c.ask, 'PC Tuner', 'YesNo') -ne 'Yes') { return }
+    Invoke-Safely { $r = & $c.work; if ($c.ask) { Say "$($c.title): freed $([math]::Round($r / 1MB)) MB." } }
+}
+$cleanup = @(
+    [pscustomobject]@{ title = 'Junk files'; text = 'Deletes temporary files and crash dumps older than 2 days, and the Windows update sharing cache.'; button = 'Clean'
+        ask = "Permanently delete old temporary files and crash dumps? This can't be undone."; work = { Clear-Junk } }
+    [pscustomobject]@{ title = 'Shader cache'; text = 'Clears saved shaders for Windows, NVIDIA and AMD. Only do this to fix a problem: games stutter on first launch while they rebuild.'; button = 'Clear'
+        ask = 'Clear the shader cache? Close your games first. They will stutter for a while afterwards.'; work = { Clear-ShaderCache } }
+    [pscustomobject]@{ title = 'Startup apps'; text = 'Turn off anything you do not need right after signing in.'; button = 'Open'; ask = ''; work = { Start-Process 'ms-settings:startupapps' } }
+    [pscustomobject]@{ title = 'Monitor refresh rate'; text = 'Check that your monitor runs at its full speed.'; button = 'Open'; ask = ''; work = { Start-Process 'ms-settings:display-advanced' } }
+    [pscustomobject]@{ title = 'Graphics card per game'; text = 'Set each game to High performance if your PC has two graphics chips.'; button = 'Open'; ask = ''; work = { Start-Process 'ms-settings:display-advancedgraphics' } }
+)
+
+function Add-Tweaks($List) {
+    $backup = Get-Backup
+    foreach ($t in $List) {
+        $extra = @(if ($t.recommended) { 'Recommended' }; if ($t.advanced) { 'Advanced' }; if ($t.restart -ne 'none') { "Needs a $($t.restart)" }) -join '  |  '
+        # A tweak that no longer applies can still be undone.
+        switch (Get-TweakState $t) {
+            'off' { Add-Row $t.title $t.description $extra 'Apply' $t $onApply '#1F7A4D' }
+            default {
+                if ($backup.ContainsKey($t.id)) { Add-Row $t.title $t.description $extra 'Undo' $t $onUndo }
+                else { Add-Row $t.title $t.description $extra $(if ($_ -eq 'on') { 'Already set' } else { 'Not on this PC' }) $t $null }
+            }
+        }
+    }
+}
+
 function Show-Page {
     $ui.Page.Children.Clear()
     $page = $ui.Nav.SelectedItem
-    if ($page -eq 'PC Check') {
+    $find = $ui.Search.Text.Trim()
+    if ($find) {
+        $found = @($tweaks | Where-Object { "$($_.title) $($_.description) $($_.category)".IndexOf($find, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+        if ($found) { Add-Tweaks $found } else { Add-Row 'No matches' 'Try a shorter word, such as mouse, power or ads.' }
+    } elseif ($page -eq 'Cleanup') {
+        foreach ($c in $cleanup) { Add-Row $c.title $c.text '' $c.button $c $onClean }
+    } elseif ($page -eq 'PC Check') {
         foreach ($r in Get-PCCheck) { Add-Row $r.name $r.value $r.note }
     } elseif ($page -eq 'Apps') {
         $apps = @(Get-OptionalApps)
         if (-not $apps) { Add-Row 'Nothing to remove' 'None of the optional apps on the list are installed.' }
         foreach ($a in $apps) { Add-Row $a.title $a.package '' 'Remove' $a $onRemove }
     } else {
-        $backup = Get-Backup
-        foreach ($t in $tweaks | Where-Object category -eq $page) {
-            $extra = @(if ($t.recommended) { 'Recommended' }; if ($t.restart -ne 'none') { "Needs a $($t.restart)" }) -join '  |  '
-            if (Test-Tweak $t) {
-                if ($backup.ContainsKey($t.id)) { Add-Row $t.title $t.description $extra 'Undo' $t $onUndo }
-                else { Add-Row $t.title $t.description $extra 'Already set' $t $null }
-            } else { Add-Row $t.title $t.description $extra 'Apply' $t $onApply '#1F7A4D' }
-        }
+        Add-Tweaks @($tweaks | Where-Object category -eq $page)
     }
 }
 
@@ -109,11 +142,20 @@ function Invoke-Many($Items, [scriptblock]$Work, $Verb) {
     Say "$ok $Verb.$(if ($failed) { ' Failed: ' + ($failed -join '; ') } else { ' Restart your PC to finish.' })"
 }
 
-$ui.Nav.Add_SelectionChanged({ Invoke-Safely { Show-Page } })
+$ui.Nav.Add_SelectionChanged({ if ($ui.Search.Text) { $ui.Search.Text = '' } else { Invoke-Safely { Show-Page } } })
+# Wait for a pause in typing, since each refresh reads live settings.
+$typing = New-Object Windows.Threading.DispatcherTimer -Property @{ Interval = [TimeSpan]::FromMilliseconds(250) }
+$typing.Add_Tick({ $typing.Stop(); Invoke-Safely { Show-Page } })
+$ui.Search.Add_TextChanged({ $typing.Stop(); if ($ui.Search.Text) { $typing.Start() } else { Invoke-Safely { Show-Page } } })
 $ui.ApplyAll.Add_Click({ Invoke-Safely {
-    $todo = @($tweaks | Where-Object { $_.recommended -and -not (Test-Tweak $_) })
+    $todo = @($tweaks | Where-Object { $_.recommended -and (Get-TweakState $_) -eq 'off' })
     if (-not $todo) { Say 'All recommended tweaks are already on.'; return }
-    if ([Windows.MessageBox]::Show("Apply these?`n`n$(($todo | ForEach-Object title) -join "`n")", 'PC Tuner', 'YesNo') -eq 'Yes') { Invoke-Many $todo { param($t) Enable-Tweak $t } 'applied' }
+    if ([Windows.MessageBox]::Show("Create a restore point, then apply these $($todo.Count)?`n`n$(($todo | ForEach-Object title) -join "`n")", 'PC Tuner', 'YesNo') -eq 'Yes') {
+        try { New-RestorePoint } catch {
+            if ([Windows.MessageBox]::Show("No restore point was made: $($_.Exception.Message)`n`nApply the tweaks anyway? You can still undo each one here.", 'PC Tuner', 'YesNo') -ne 'Yes') { return }
+        }
+        Invoke-Many $todo { param($t) Enable-Tweak $t } 'applied'
+    }
 } })
 $ui.UndoAll.Add_Click({ Invoke-Safely {
     $saved = Get-Backup
@@ -123,7 +165,7 @@ $ui.UndoAll.Add_Click({ Invoke-Safely {
 } })
 $ui.Restore.Add_Click({ Invoke-Safely { New-RestorePoint; Say 'Restore point created.' } })
 
-foreach ($c in @($tweaks | ForEach-Object category | Select-Object -Unique) + 'Apps', 'PC Check') { $null = $ui.Nav.Items.Add($c) }
+foreach ($c in @($tweaks | ForEach-Object category | Select-Object -Unique) + 'Apps', 'Cleanup', 'PC Check') { $null = $ui.Nav.Items.Add($c) }
 
 if ($Screenshot) {
     $null = New-Item -ItemType Directory -Force $Screenshot
@@ -141,6 +183,10 @@ if ($Screenshot) {
         $file = [IO.File]::Create((Join-Path (Resolve-Path $Screenshot) "$p.png"))
         try { $enc.Save($file) } finally { $file.Close() }
     }
+    $ui.Search.Text = 'mouse'; $typing.Stop(); Show-Page
+    $hits = @($ui.Page.Children | ForEach-Object { $_.Child.Children[0].Tag.id })
+    if ($hits -notcontains 'mouse-accel' -or $hits -contains 'hags') { throw "Search is wrong: $hits" }
+    $ui.Search.Text = ''
     # Click a real Apply button, then the Undo button that replaces it.
     $ui.Nav.SelectedItem = 'Windows'
     $t = $tweaks | Where-Object id -eq 'menu-delay'

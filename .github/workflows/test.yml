@@ -3,7 +3,7 @@ on: [push]
 permissions:
   contents: read
 jobs:
-  test:
+  engine:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -11,6 +11,11 @@ jobs:
       - name: Apply and undo every tweak
         shell: powershell
         run: .\tests\Test.ps1
+  window:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
       - name: Open every page
         shell: powershell
         run: powershell -NoProfile -STA -ExecutionPolicy Bypass -File .\App.ps1 -Screenshot shots; exit $LASTEXITCODE
