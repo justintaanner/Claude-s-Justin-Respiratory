@@ -54,15 +54,18 @@ function Invoke-Capture($ProcessId, $Game, $Label, $Seconds = 60, $Delay = 15) {
     try { [Console]::Beep(900, 250) } catch { }
     $p = Start-Process $exe "--process_id $ProcessId --output_file `"$csv`" --timed $Seconds --terminate_after_timed --no_console_stats --stop_existing_session --session_name PCTuner" -WindowStyle Hidden -PassThru
     $null = $p.Handle   # keeps the exit code readable
+    # A direct counter, because asking WMI uses enough CPU to disturb the game. Its name is translated
+    # on non-English Windows, where this reading is simply left out.
+    $meter = try { New-Object Diagnostics.PerformanceCounter 'Processor Information', '% Processor Performance', '_Total' } catch { }
+    if ($meter) { $null = $meter.NextValue() }
     $before = Get-CpuTimes; $clock = [Diagnostics.Stopwatch]::StartNew(); $gpu = @(); $cpu = @(); $front = @()
     while (-not $p.HasExited) {
         if ($clock.Elapsed.TotalSeconds -gt $Seconds + 30) { $p.Kill(); throw 'PresentMon did not stop in time.' }
         $front += [int]([PCT.Native]::ActivePid() -eq $ProcessId)
         $s = Invoke-NvidiaSmi 'temperature.gpu', 'clocks.gr', 'memory.used', 'memory.total', 'clocks_throttle_reasons.hw_thermal_slowdown', 'clocks_throttle_reasons.sw_thermal_slowdown'
         if ($s) { $gpu += [pscustomobject]$s }
-        $c = Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter "Name='_Total'" -ErrorAction SilentlyContinue
-        if ($c) { $cpu += [double]$c.PercentProcessorPerformance }
-        $null = $p.WaitForExit(4000)
+        if ($meter) { $cpu += $meter.NextValue() }
+        $null = $p.WaitForExit(5000)
     }
     $elapsed = $clock.Elapsed.TotalSeconds; $after = Get-CpuTimes
     try { [Console]::Beep(600, 400) } catch { }
@@ -78,6 +81,8 @@ function Invoke-Capture($ProcessId, $Game, $Label, $Seconds = 60, $Delay = 15) {
         gpuHot = [bool]($gpu | Where-Object { $_.'clocks_throttle_reasons.hw_thermal_slowdown' -eq 'Active' -or $_.'clocks_throttle_reasons.sw_thermal_slowdown' -eq 'Active' })
         others = $top -join ', '
     })
+    # Store missing readings as real nulls, or they come back from the file as empty objects.
+    foreach ($x in $r.PSObject.Properties) { if ($null -eq $x.Value) { $x.Value = $null } }
     $r
 }
 

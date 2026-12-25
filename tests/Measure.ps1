@@ -35,8 +35,13 @@ $fake = Join-Path $script:DataDir 'fake.cmd'
 $real = ${function:Get-PresentMon}
 function Get-PresentMon { $fake }
 $r = Invoke-Capture $PID 'test' 'x' 2 0
-Check 'recording path' ($r.fps -eq 96.2 -and $r.label -eq 'x' -and $r.id -and $null -ne $r.inFront) ($r | ConvertTo-Json -Compress)
+Check 'recording path' ($r.fps -eq 96.2 -and $r.label -eq 'x' -and $r.id -and $null -ne $r.inFront -and $r.cpuSpeed -gt 0) ($r | ConvertTo-Json -Compress)
 "      $(@(Get-RunAdvice $r).Count) tips; $($r | ConvertTo-Json -Compress)"
+Check 'recording does not load the CPU itself' ($r.others -notmatch 'WmiPrvSE') $r.others
+Save-Runs @($r, $r, $r); $back = @(Get-Runs)
+Check 'missing readings survive saving' ($back.Count -eq 3 -and $null -eq $back[0].latency -and $null -eq $back[0].vram) ($back[0] | ConvertTo-Json -Compress)
+$cmp = @(Compare-Runs $back $back)
+Check 'compare skips missing readings' ($cmp.Count -eq 2 -and -not ($cmp | Where-Object title -notlike '*no real difference')) $cmp.Count
 ${function:Get-PresentMon} = $real
 
 # Record something that really draws frames.
