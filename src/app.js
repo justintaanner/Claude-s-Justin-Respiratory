@@ -15,9 +15,14 @@ const cover = (src) => el('img', { src, alt: '', draggable: false });
 
 /* Settings, remembered in this browser */
 const MODELS = { original: 'Original 2001', classic: 'Classic Silver', 'classic-black': 'Classic Black' };
-const settings = { model: 'original', backlight: true, clicks: true, shuffle: false, repeat: 'Off', volume: .7 };
-try { Object.assign(settings, JSON.parse(localStorage.getItem('wheelhouse')) ?? {}); } catch { /* storage unavailable */ }
-if (!MODELS[settings.model]) settings.model = 'original';
+const settings = { version: 2, model: 'classic', backlight: true, clicks: true, shuffle: false, repeat: 'Off', volume: .7 };
+try {
+  const saved = JSON.parse(localStorage.getItem('wheelhouse')) ?? {};
+  // Earlier versions saved the old default model without anyone choosing it.
+  if (saved.version !== settings.version) { delete saved.model; saved.version = settings.version; }
+  Object.assign(settings, saved);
+} catch { /* storage unavailable */ }
+if (!MODELS[settings.model]) settings.model = 'classic';
 const isClassic = () => settings.model !== 'original';
 function applySettings() {
   document.documentElement.dataset.model = settings.model;
